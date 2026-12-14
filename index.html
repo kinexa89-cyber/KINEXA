@@ -1812,7 +1812,7 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
       </div>
       <div class="form-group"><label>Diagnóstico principal</label><input type="text" id="fDiag"></div>
       <!-- v3_140: frecuencia de atención kinésica -->
-      <div class="form-group">
+      <div class="form-group" id="fFrecAtencionRow">
         <label><i class="ti ti-calendar-repeat" style="color:var(--purple-400)"></i> Frecuencia de atención kinésica</label>
         <select id="fFrecAtencion">
           <option value="1">Todos los días</option>
@@ -7524,7 +7524,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_264';
+const APP_VERSION = 'v3_265';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -16500,6 +16500,15 @@ const ANTECEDENTES_PED_LIST = [
 function onSalaChange(sala){
   populateCama(sala);
   aplicarModoFichaPorSala(sala);
+  frecFichaVisibilidad();   // v3_265
+}
+// v3_265: en sala general la frecuencia no se elige al ingresar. Arranca en
+// "todos los días" y desde la primera evolución la sugiere la regla (v3_264).
+function frecFichaVisibilidad(){
+  const row = document.getElementById('fFrecAtencionRow');
+  if(!row) return;
+  const sala = document.getElementById('fSala')?.value || '';
+  row.style.display = (typeof frecAplicaSala === 'function' && frecAplicaSala(sala)) ? 'none' : '';
 }
 
 // Cambia la ficha entre modo adultos y pediátrico según la sala elegida
@@ -20356,6 +20365,11 @@ function openFrecRapida(id){
   _frecPacId = id;
   document.getElementById('frecRapNombre').textContent = `${p.apellido}, ${p.nombre}`;
   document.getElementById('frecRapSelect').value = String(frecPaciente(p));
+  // v3_265: en sala general las opciones son todos los días, cada 3 y cada 5
+  { const gen = frecAplicaSala(p.sala), act = frecPaciente(p);
+    [...document.getElementById('frecRapSelect').options].forEach(o => {
+      const v = parseInt(o.value); o.hidden = gen && ![1,3,5].includes(v) && v !== act;
+    }); }
   { const m = document.getElementById('frecRapMotivo'); if(m) m.value = ''; }
   frecRapActualizar();
   openModal('modalFrecRapida');
@@ -21358,6 +21372,7 @@ function openNuevoPaciente(){
   campos.forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   document.getElementById('fTipoKine').value = '';
   document.getElementById('fFrecAtencion').value = '1'; // v3_140: default todos los días
+  setTimeout(frecFichaVisibilidad, 0);   // v3_265
   resetGrupoFields();
   cerrarGuiaCFS();        // v3_221: la guía arranca cerrada en cada ficha
   onFragilidadChange();   // v3_219: limpia la descripción del nivel
@@ -21440,6 +21455,7 @@ function openEditPaciente(id){
   aplicarModoFichaPorSala(p.sala);
   M('fTipoKine',p.tipoKine); fijarSelectConFallback('fTipoKine', p.tipoKine); M('fEstFx',p.estFx);
   document.getElementById('fFrecAtencion').value = String(frecPaciente(p)); // v3_140
+  setTimeout(frecFichaVisibilidad, 0);   // v3_265
   // Campos específicos por grupo
   resetGrupoFields();
   if(p.tipoKine) onGrupoChange(p.tipoKine);
