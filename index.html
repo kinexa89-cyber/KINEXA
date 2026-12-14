@@ -7524,7 +7524,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_266';
+const APP_VERSION = 'v3_267';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -18244,7 +18244,9 @@ function toggleModSoporte(el){
 function limpiarSoporteFinal(){
   ['eSoporteFinalTipo','eSoporteFinalVANO2','eSoporteFinalMotivo',
    'eF_CNflujo','eF_MVfio2','eF_MRflujo','eF_TQTflujo','eF_CNAFflujo','eF_CNAFfio2',
-   'eF_VNIModo','eF_VNIPi','eF_VNIPeep','eF_VNIFr','eF_VNIFio2','eF_VNIMascara']
+   'eF_VNIModo','eF_VNIPi','eF_VNIPeep','eF_VNIFr','eF_VNIFio2','eF_VNIMascara',
+   // v3_267: los datos de la intubación quedaban cargados para el paciente siguiente
+   'eF_ARMVia','eF_ARMModo','eF_ARMFio2','eF_ARMVt','eF_ARMFr','eF_ARMPeep','eF_ARMQuien','eF_ARMHora']
     .forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
   ['eBtnF_VAN','eBtnF_TQT','eBtnF_CNAF','eBtnF_VNI','eBtnF_VNI_CNAF','eBtnF_ARM',
    'eBtnF_AA','eBtnF_CN','eBtnF_MV','eBtnF_MR','eBtnF_TQT_AA','eBtnF_TQT_O2']
@@ -19451,6 +19453,8 @@ async function confirmarEgreso(){
     const destino = document.getElementById('egresoSectorDestino').value;
     const nuevaCama = document.getElementById('egresoNuevaCama').value.trim();
     if(!destino){ showToast('Seleccioná el sector destino','error'); return; }
+    // v3_267: el movimiento dentro del mismo sector es un cambio de cama
+    if(destino === p.sala){ showToast('Es el mismo sector: usá "Cambio de cama"','error'); return; }
     const salaOrigen = p.sala, camaOrigen = p.cama;
     cambios = {
       sala: destino,
@@ -20467,8 +20471,27 @@ function frecProximoControl(fechaISO, frec){
   return x;
 }
 
+// Fecha del último ingreso a este sector viniendo de un sector crítico (o null).
+// Usa los traslados registrados; si no hay, el banner de traslado del paciente.
+function _frecUltimoIngresoDesdeCritica(p, fecha){
+  if(!p) return null;
+  let tras = [];
+  try { tras = (typeof _trasladosDe === 'function' ? _trasladosDe(p.id) : []) || []; } catch(e){ tras = []; }
+  let ult = null;
+  tras.forEach(t => {
+    if(!t || !t.date || (fecha && t.date > fecha)) return;
+    const sd = (typeof _sectoresDeTraslado === 'function') ? _sectoresDeTraslado(t) : { origen:t.salaOrigen, destino:t.salaDestino };
+    if(!ult || t.date >= ult.date) ult = { date:t.date, origen:sd.origen, destino:sd.destino };
+  });
+  if(!ult && p.bannerTraslado && p.bannerTraslado.fecha && (!fecha || p.bannerTraslado.fecha <= fecha)){
+    ult = { date:p.bannerTraslado.fecha, origen:p.bannerTraslado.salaOrigen, destino:p.bannerTraslado.destino };
+  }
+  if(!ult || !ult.origen) return null;
+  if(ult.destino && ult.destino !== p.sala) return null;
+  return FREC_SALA_CRITICA.test(String(ult.origen)) ? ult.date : null;
+}
 /**
- * @param p      paciente (sala, fEUTI, fISector)
+ * @param p      paciente (sala, fISector, bannerTraslado; traslados vía _trasladosDe)
  * @param ev     evolución o foto del formulario: date, interfaz, interfazEsp, tecnicas,
  *               secVAAcant, aerosolVia, neuroConciencia, neuroFAC, facPrevio, qxDiaPOP
  * @param evPrev evolución clínica anterior (para el deterioro de conciencia)
@@ -20493,10 +20516,14 @@ function calcularFrecuenciaSugerida(p, ev, evPrev){
   const c = ev.neuroConciencia, cPrev = evPrev && evPrev.neuroConciencia;
   const iC = FREC_ORDEN_CONCIENCIA.indexOf(c), iP = FREC_ORDEN_CONCIENCIA.indexOf(cPrev);
   if(FREC_CONCIENCIA_GRAVE.includes(c) || (iC >= 0 && iP >= 0 && iC > iP)) motivos.push('Deterioro del estado de conciencia');
-  if(p.fEUTI && p.fISector && ev.date){
-    const d = _frecDias(p.fISector, ev.date);
-    if(d >= 0 && d < 3) motivos.push('Primeras 72 h post-UTI');
-  }
+  // v3_267: "post-UTI" sale del último traslado (sector crítico → este sector).
+  // Antes se miraba fEUTI, que en Kinexa es la fecha de EGRESO (alta/óbito):
+  // en los pacientes activos está vacía y el criterio nunca se activaba.
+  { const t = _frecUltimoIngresoDesdeCritica(p, ev.date);
+    if(t){
+      const d = _frecDias(t, ev.date);
+      if(d >= 0 && d < 3) motivos.push('Primeras 72 h post-UTI');
+    } }
   const pop = ev.qxDiaPOP;
   if(pop !== null && pop !== undefined && pop !== '' && Number(pop) <= 3) motivos.push('POP inmediato (≤ día 3)');
   if(motivos.length) return { frec:1, motivos, aplica:true };
@@ -24990,18 +25017,39 @@ function diasARMregistrados(mesStr, s){
   return diasTETreg(mesStr, s) + diasTQTARMreg(mesStr, s);
 }
 
-function diasARMenMes(p, mesStr){
+function diasARMenMes(p, mesStr, sala){
   // v3_163: días del período en que el paciente estuvo en ARM. El tope superior
   // es el fin del período o el día de hoy, lo que ocurra primero: antes, con el
   // mes en curso, un paciente todavía en ARM sumaba el mes entero por adelantado.
   if(!p.inicioARM) return 0;
   const r = rangoDe(mesStr);
   // v3_171: si no cargaron el fin de ARM a mano, se deduce de las evoluciones
-  const fin = p.finARM || fechaSalidaARM(p.id);
-  const desde = p.inicioARM > r.desde ? p.inicioARM : r.desde;
-  const hasta = (!fin || fin > r.hasta) ? r.hasta : fin;
+  let fin = p.finARM || fechaSalidaARM(p.id);
+  // v3_267: nunca después del egreso. El paciente que fallecía en ARM no tenía
+  // fin de ARM y seguía sumando días todos los meses (en nov-2026, 1.425 de los
+  // 1.732 días "según ficha" eran de pacientes ya egresados).
+  if(p.fEUTI && (!fin || String(p.fEUTI).slice(0,10) < String(fin).slice(0,10))) fin = String(p.fEUTI).slice(0,10);
+  const desde = String(p.inicioARM).slice(0,10) > r.desde ? String(p.inicioARM).slice(0,10) : r.desde;
+  const hasta = (!fin || String(fin).slice(0,10) > r.hasta) ? r.hasta : String(fin).slice(0,10);
   if(desde > hasta) return 0;
-  return (daysBetween(desde, hasta)||0) + 1;
+  if(!sala) return (daysBetween(desde, hasta)||0) + 1;
+  // v3_267: con filtro de sector, solo los días que el paciente estuvo en ese
+  // sector (antes se atribuían todos al sector en el que está hoy)
+  let n = 0;
+  for(let f = desde; f <= hasta; f = _diaSiguiente(f)){ if(_salaEnFecha(p, f) === sala) n++; }
+  return n;
+}
+function _diaSiguiente(iso){
+  const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1);
+  const z = v => String(v).padStart(2,'0');
+  return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;
+}
+// Sector en el que estaba el paciente en una fecha, según sus traslados
+function _salaEnFecha(p, fecha){
+  const tramos = tramosSectores(p.id);
+  let sala = tramos[0]?.sala || p.sala;
+  for(const t of tramos){ if(fecha >= t.desde) sala = t.sala; else break; }
+  return sala;
 }
 
 // v3_109: cuenta días únicos (paciente + fecha) entre las evoluciones que
@@ -25035,10 +25083,17 @@ function diasTQTespEnMes(mesStr){
 
 function pacientesEnARMenMes(sala, mesStr){
   // Pacientes únicos que estuvieron en ARM en ese mes en esa sala
-  return patients.filter(p=>
-    (!sala || p.sala===sala) &&
-    p.inicioARM && diasARMenMes(p, mesStr) > 0
-  ).length;
+  // v3_267: pacientes con al menos un día de ARM registrado en las evoluciones del
+  // período y sector, más los que la ficha muestra en ARM (sector histórico y con
+  // tope en el egreso). Antes solo miraba la ficha: los que no tenían inicio de
+  // ARM cargado no aparecían, y los fallecidos en ARM aparecían todos los meses.
+  const ids = new Set();
+  evoluciones.forEach(e => {
+    if(e.tipo || !e.date || !enPeriodo(e.date, mesStr) || !evoEnSala(e, sala)) return;
+    if(_diaTET(e) || _diaTQTARM(e)) ids.add(e.patientId);
+  });
+  patients.forEach(p => { if(p.inicioARM && diasARMenMes(p, mesStr, sala) > 0) ids.add(p.id); });
+  return ids.size;
 }
 
 // ════════════════════════════════════════════════════════
@@ -25552,6 +25607,7 @@ function egresosDelMes(mesStr, tipo, sala){
   return evoluciones.filter(e=>{
     if(!e.tipo || !e.date || !enPeriodo(e.date, mesStr)) return false;
     if(tipo && e.tipo!==tipo) return false;
+    if(_trasladoMismoSector(e)) return false;   // v3_267: era un cambio de cama
     if(!evoEnSala(e, sala)) return false;
     return true;
   }).length;
@@ -25580,6 +25636,14 @@ function tasaDonacion(mesStr, sala){
 
 // v3_214: el ingreso al sector filtrado puede ser el ingreso original o un
 // traslado que lo trajo desde otro sector dentro del mismo período.
+// v3_267: hasta ahora se podía "trasladar" a un paciente al mismo sector en el que
+// estaba (109 casos en el HBEE). Era un cambio de cama, pero contaba como traslado
+// y como ingreso nuevo al sector.
+function _trasladoMismoSector(e){
+  if(!e || e.tipo !== 'traslado') return false;
+  const sd = _sectoresDeTraslado(e);
+  return !!(sd.origen && sd.destino && sd.origen === sd.destino);
+}
 function ingresosDelMes(mesStr, sala){
   let n = 0;
   patients.forEach(p => {
@@ -25595,6 +25659,7 @@ function ingresosDelMes(mesStr, sala){
     if(primero && primero.sala === sala && fIng && enPeriodo(fIng, mesStr)) n++;
     // Traslados que entraron a este sector durante el período
     tras.forEach(t => {
+      if(_trasladoMismoSector(t)) return;   // v3_267
       const { destino } = _sectoresDeTraslado(t);
       if(destino === sala && enPeriodo(t.date, mesStr)) n++;
     });
@@ -25742,7 +25807,8 @@ function calcDemografia(mesStr, sala){
   // internado y sigue siendo atendido por kinesiología. Contarlo en el
   // denominador de la mortalidad la diluye artificialmente. El denominador
   // correcto son los egresos reales del servicio: altas + óbitos.
-  const egresosReales = altas + obitos;
+  // v3_267: con un sector elegido, el traslado a otro sector SÍ es egreso de ese sector
+  const egresosReales = sala ? (altas + obitos + traslados) : (altas + obitos);
   // ── v3_254: cirugía cardiovascular ──
   const psCx = ps.filter(p => p.tipoKine === 'cx_cardiovascular');
   const cxTipoMap = {};
@@ -26066,8 +26132,8 @@ function catalogoIndicadores(mesStr){
   { g:'Movimiento de pacientes', icono:'ti-arrows-exchange', filas:[
     { l:'Pacientes atendidos',      f:s=>pacientesDelMes(mesStr,s).length, tot:'propio' },
     { l:'Ingresos al sector',       f:s=>ingresosDelMes(mesStr,s) },
-    { l:'— Reingresos',             f:s=>reingresosDelMes(mesStr,s), sub:true },
-    { l:'— Reingresos a menos de 30 días', f:s=>reingresosDelMes(mesStr,s,true), sub:true },
+    { l:'— Reingresos',             f:s=>reingresosDelMes(mesStr,s), sub:true, tot:'propio' },   // v3_267: son personas, no se suman sectores
+    { l:'— Reingresos a menos de 30 días', f:s=>reingresosDelMes(mesStr,s,true), sub:true, tot:'propio' },
     { l:'Altas',                    f:s=>egresosDelMes(mesStr,'alta',s) },
     { l:'Óbitos',                   f:s=>egresosDelMes(mesStr,'obito',s) },
     { l:'— Por muerte encefálica',  f:s=>obitosDelMes(mesStr,s,_obME), sub:true },
@@ -26075,10 +26141,16 @@ function catalogoIndicadores(mesStr){
     { l:'— Sin mecanismo registrado', f:s=>obitosDelMes(mesStr,s,_obSin), sub:true },
     { l:'Traslados a otro sector',  f:s=>egresosDelMes(mesStr,'traslado',s) },
     { l:'Cambios de cama (mismo sector)', f:s=>egresosDelMes(mesStr,'cama',s) },
-    { l:'Mortalidad (óbitos / altas + óbitos)', f:s=>{
+    // v3_267: en la institución el traslado no es egreso (sigue internado), pero
+    // en un SECTOR sí: el paciente que pasa de UTI a sala egresó de la UTI. Sin
+    // contarlo, la mortalidad de las UTI daba 50-100% (solo quedaban los óbitos
+    // y las pocas altas directas).
+    { l:'Mortalidad (óbitos / egresos)', f:s=>{
         const a = egresosDelMes(mesStr,'alta',s), o = egresosDelMes(mesStr,'obito',s);
-        return (a + o) ? Math.round(o / (a + o) * 1000) / 10 : 0;
-      }, unidad:'%', tot:'propio' },
+        const t = s ? egresosDelMes(mesStr,'traslado',s) : 0;
+        return (a + o + t) ? Math.round(o / (a + o + t) * 1000) / 10 : 0;
+      }, unidad:'%', tot:'propio',
+      nota:'Institución: óbitos / (altas + óbitos). Sector: óbitos / (altas + óbitos + traslados a otro sector)' },
     { l:'Donantes',                 f:s=>obitosDelMes(mesStr,s,_obDon) },
     { l:'— En muerte encefálica',   f:s=>obitosDelMes(mesStr,s,e=>_obME(e)&&_obDon(e)), sub:true },
     { l:'— En asistolia controlada',f:s=>obitosDelMes(mesStr,s,e=>_obPC(e)&&_obDon(e)), sub:true },
@@ -26088,8 +26160,8 @@ function catalogoIndicadores(mesStr){
     { l:'Días de ARM registrados (TET + TQT)', f:s=>diasARMregistrados(mesStr,s), destacar:true },
     { l:'— Días de TET',           f:s=>diasTETreg(mesStr,s), sub:true },
     { l:'— Días de TQT en ARM',    f:s=>diasTQTARMreg(mesStr,s), sub:true },
-    { l:'Días de ARM según fechas de la ficha', f:s=>patients.filter(p=>!s||p.sala===s).reduce((a,p)=>a+diasARMenMes(p,mesStr),0) },
-    { l:'— Días de ARM sin evolución cargada',  f:s=>Math.max(0, patients.filter(p=>!s||p.sala===s).reduce((a,p)=>a+diasARMenMes(p,mesStr),0) - diasARMregistrados(mesStr,s)), sub:true },
+    { l:'Días de ARM según fechas de la ficha', f:s=>patients.reduce((a,p)=>a+diasARMenMes(p,mesStr,s),0) },   // v3_267
+    { l:'— Días de ARM sin evolución cargada',  f:s=>Math.max(0, patients.reduce((a,p)=>a+diasARMenMes(p,mesStr,s),0) - diasARMregistrados(mesStr,s)), sub:true },
     { l:'Pacientes distintos que pasaron por ARM', f:s=>pacientesEnARMenMes(s,mesStr), tot:'propio' },
     { l:'Cambios de setting ventilatorio', f:s=>evosDelMes(mesStr,s).filter(e=>e.modSetting).length },
   ]},
@@ -26359,7 +26431,9 @@ function datosPorPaciente(p){
   return {
     evos,
     diasHosp:  p.fIHosp ? (daysBetween(p.fIHosp, p.fEUTI || today()) || 0) + 1 : null,
-    diasArm:   p.inicioARM ? (daysBetween(p.inicioARM, p.finARM || fechaSalidaARM(p.id) || today()) || 0) + 1 : 0,
+    diasArm:   p.inicioARM ? (daysBetween(p.inicioARM, (()=>{   // v3_267: tope en el egreso
+                 const f = p.finARM || fechaSalidaARM(p.id); const eg = p.fEUTI ? String(p.fEUTI).slice(0,10) : '';
+                 return (eg && (!f || eg < String(f).slice(0,10))) ? eg : (f || today()); })()) || 0) + 1 : 0,
     diasTET:   diasU(e => e.interfaz === 'TET' && !e.interfazEsp),
     diasTQTarm:diasU(e => e.interfaz === 'TQT' && !e.interfazEsp),
     diasTQTesp:diasU(esTQTesp),
