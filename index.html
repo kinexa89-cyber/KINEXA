@@ -7524,7 +7524,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_267';
+const APP_VERSION = 'v3_268';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -25008,10 +25008,10 @@ const _diaTQTARM = e => (e.interfaz === 'TQT' && !e.interfazEsp)
   || (e.soporteFinal?.tipo === 'ARM' && e.soporteFinal.armVia === 'TQT');
 
 function diasTETreg(mesStr, s){
-  return contarDiasUnicos(e => enPeriodo(e.date, mesStr) && _diaTET(e) && _enSector(e, s));
+  return contarDiasUnicosPeriodo(mesStr, e => _diaTET(e) && _enSector(e, s));   // v3_268
 }
 function diasTQTARMreg(mesStr, s){
-  return contarDiasUnicos(e => enPeriodo(e.date, mesStr) && _diaTQTARM(e) && !_diaTET(e) && _enSector(e, s));
+  return contarDiasUnicosPeriodo(mesStr, e => _diaTQTARM(e) && !_diaTET(e) && _enSector(e, s));   // v3_268
 }
 function diasARMregistrados(mesStr, s){
   return diasTETreg(mesStr, s) + diasTQTARMreg(mesStr, s);
@@ -25024,7 +25024,7 @@ function diasARMenMes(p, mesStr, sala){
   if(!p.inicioARM) return 0;
   const r = rangoDe(mesStr);
   // v3_171: si no cargaron el fin de ARM a mano, se deduce de las evoluciones
-  let fin = p.finARM || fechaSalidaARM(p.id);
+  let fin = p.finARM || _fechaSalidaARMcache(p.id);   // v3_268: una vez por paciente y render
   // v3_267: nunca después del egreso. El paciente que fallecía en ARM no tenía
   // fin de ARM y seguía sumando días todos los meses (en nov-2026, 1.425 de los
   // 1.732 días "según ficha" eran de pacientes ya egresados).
@@ -25088,8 +25088,8 @@ function pacientesEnARMenMes(sala, mesStr){
   // tope en el egreso). Antes solo miraba la ficha: los que no tenían inicio de
   // ARM cargado no aparecían, y los fallecidos en ARM aparecían todos los meses.
   const ids = new Set();
-  evoluciones.forEach(e => {
-    if(e.tipo || !e.date || !enPeriodo(e.date, mesStr) || !evoEnSala(e, sala)) return;
+  _evosDelPeriodo(mesStr).forEach(e => {   // v3_268
+    if(e.tipo || !evoEnSala(e, sala)) return;
     if(_diaTET(e) || _diaTQTARM(e)) ids.add(e.patientId);
   });
   patients.forEach(p => { if(p.inicioARM && diasARMenMes(p, mesStr, sala) > 0) ids.add(p.id); });
@@ -25151,6 +25151,59 @@ const _tramosCache = new Map();
 function limpiarCacheSectores(){
   _tramosCache.clear(); _trasIdx = null;
   try { _diasPacCache.clear(); } catch(_){}   // v3_238
+  _indC = null;   // v3_268
+}
+
+// ── v3_268: índices para que Indicadores no recorra todas las evoluciones en
+// cada celda. Medido con el backup del HBEE (11.700 evoluciones, 925 pacientes):
+// un mes tardaba ~22 s. Se arman una vez por render (renderIndicadores y el
+// Excel llaman a limpiarCacheSectores al empezar) y se descartan solos si cambia
+// la lista de evoluciones o de pacientes.
+let _indC = null;
+function _indCache(){
+  if(!_indC || _indC.ref !== evoluciones || _indC.len !== evoluciones.length
+      || _indC.pref !== patients || _indC.plen !== patients.length){
+    _indC = { ref:evoluciones, len:evoluciones.length, pref:patients, plen:patients.length,
+              porPac:null, porPer:new Map(), fsal:new Map() };
+  }
+  return _indC;
+}
+// Evoluciones (clínicas y movimientos) agrupadas por paciente
+function _evosPorPaciente(pid){
+  const c = _indCache();
+  if(!c.porPac){
+    c.porPac = new Map();
+    evoluciones.forEach(e => {
+      if(!e) return;
+      let a = c.porPac.get(e.patientId);
+      if(!a) c.porPac.set(e.patientId, a = []);
+      a.push(e);
+    });
+  }
+  return c.porPac.get(pid) || [];
+}
+// Evoluciones (clínicas y movimientos) con fecha dentro del período
+function _evosDelPeriodo(mesStr){
+  const c = _indCache();
+  const k = String(mesStr || '') + '|' + today();
+  let a = c.porPer.get(k);
+  if(!a){ a = evoluciones.filter(e => e && e.date && enPeriodo(e.date, mesStr)); c.porPer.set(k, a); }
+  return a;
+}
+// Días únicos (paciente + fecha) de evoluciones clínicas del período que cumplen el filtro
+function contarDiasUnicosPeriodo(mesStr, filtro){
+  const set = new Set();
+  _evosDelPeriodo(mesStr).forEach(e => {
+    if(e.tipo) return;
+    if(!filtro(e)) return;
+    set.add(e.patientId + '|' + e.date);
+  });
+  return set.size;
+}
+function _fechaSalidaARMcache(pid){
+  const c = _indCache();
+  if(!c.fsal.has(pid)) c.fsal.set(pid, fechaSalidaARM(pid));
+  return c.fsal.get(pid);
 }
 
 function tramosSectores(pacId){
@@ -25405,7 +25458,7 @@ function evolucionesEnMes(sala, mesStr){
 const _pveTET = e => e.pve === 'Si';
 const _pveTQT = e => e.pveTQTColocado === 'Si';
 const _pveFiltro = (sala, mesStr, cond) =>
-  contarDiasUnicos(e => enPeriodo(e.date, mesStr) && evoEnSala(e, sala) && cond(e));
+  contarDiasUnicosPeriodo(mesStr, e => evoEnSala(e, sala) && cond(e));   // v3_268
 
 function pveTETenMes(sala, mesStr){   return _pveFiltro(sala, mesStr, _pveTET); }
 function pveTQTenMes(sala, mesStr){   return _pveFiltro(sala, mesStr, _pveTQT); }
@@ -25564,7 +25617,7 @@ const pctTxt = (n, total) => total ? (Math.round(n/total*1000)/10) + '%' : '—'
 // ¿El paciente estuvo en el servicio durante ese mes?
 // (tiene alguna evolución en el mes, o su estadía se superpone con el mes)
 function pacienteEnMes(p, mesStr){
-  if(evoluciones.some(e=>e.patientId===p.id && e.date && enPeriodo(e.date, mesStr))) return true;
+  if(_evosPorPaciente(p.id).some(e=>e.date && enPeriodo(e.date, mesStr))) return true;   // v3_268
   const { desde: iniMes, hasta: finMes } = rangoDe(mesStr);   // v3_163
   const ingreso = p.fISector || p.fIUTI || p.fIHosp;
   if(!ingreso) return false;
@@ -25577,7 +25630,7 @@ function pacienteEnSalaEnMes(p, mesStr, sala){
   if(!sala) return true;
   if(p.sala === sala && !_trasladosDe(p.id).length) return true;
   // Alguna evolución del período cargada en ese sector
-  if(evoluciones.some(e => e.patientId === p.id && !e.tipo && e.date &&
+  if(_evosPorPaciente(p.id).some(e => !e.tipo && e.date &&   // v3_268
        enPeriodo(e.date, mesStr) && salaDeEvolucion(e) === sala)) return true;
   // O algún tramo de internación en ese sector que se superponga con el período
   const { desde:iniMes, hasta:finMes } = rangoDe(mesStr);
@@ -25596,16 +25649,16 @@ function pacientesDelMes(mesStr, sala){
   return patients.filter(p => pacienteEnMes(p, mesStr) && pacienteEnSalaEnMes(p, mesStr, sala));
 }
 function evosDelMes(mesStr, sala){
-  return evoluciones.filter(e=>{
-    if(e.tipo || !e.date || !enPeriodo(e.date, mesStr)) return false;
+  return _evosDelPeriodo(mesStr).filter(e=>{   // v3_268
+    if(e.tipo) return false;
     if(!evoEnSala(e, sala)) return false;
     return true;
   });
 }
 // Eventos de egreso (alta/óbito/traslado) del mes
 function egresosDelMes(mesStr, tipo, sala){
-  return evoluciones.filter(e=>{
-    if(!e.tipo || !e.date || !enPeriodo(e.date, mesStr)) return false;
+  return _evosDelPeriodo(mesStr).filter(e=>{   // v3_268
+    if(!e.tipo) return false;
     if(tipo && e.tipo!==tipo) return false;
     if(_trasladoMismoSector(e)) return false;   // v3_267: era un cambio de cama
     if(!evoEnSala(e, sala)) return false;
@@ -26177,8 +26230,8 @@ function catalogoIndicadores(mesStr){
     { l:'Días de TQT sin ARM (espontáneo)', f:s=>diasInterfazEnMes(mesStr,s,'TQT_ESP') },
     { l:'PVE realizadas (TET + TQT)',    f:s=>pveTotalEnMes(s,mesStr), destacar:true },
     { l:'— PVE por TET (paciente intubado)', f:s=>pveTETenMes(s,mesStr), sub:true },
-    { l:'   · Exitosas',                 f:s=>contarDiasUnicos(e=>enPeriodo(e.date,mesStr)&&evoEnSala(e,s)&&e.pveResult==='Exitosa'), sub:true },
-    { l:'   · Fallidas',                 f:s=>contarDiasUnicos(e=>enPeriodo(e.date,mesStr)&&evoEnSala(e,s)&&String(e.pveResult||'').startsWith('Fallida')), sub:true },
+    { l:'   · Exitosas',                 f:s=>contarDiasUnicosPeriodo(mesStr,e=>evoEnSala(e,s)&&e.pveResult==='Exitosa'), sub:true },
+    { l:'   · Fallidas',                 f:s=>contarDiasUnicosPeriodo(mesStr,e=>evoEnSala(e,s)&&String(e.pveResult||'').startsWith('Fallida')), sub:true },
     { l:'— PVE por TQT (tubo en T / collar)', f:s=>pveTQTenMes(s,mesStr), sub:true },
     ...PVE_TQT_DURACION.map(([k,lbl]) => (
       { l:'   · '+lbl, f:s=>pveTQTDuracionEnMes(s,mesStr,k), sub:true }
