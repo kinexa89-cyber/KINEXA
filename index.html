@@ -7524,7 +7524,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_265';
+const APP_VERSION = 'v3_266';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -22221,7 +22221,7 @@ function openEvolucion(patientId){
   document.getElementById('eKine').value = currentUser.name;
   const nFields = ['eModo','eVT','eVTkg','eVM','eFR','eFRreal','ePEEP','eFiO2','eTi','ePausaInsp','ePC',
     'ePpico','ePplat','ePEEPt','eDP','eCrs','eRinsp','eFlujo','eMP','eER','eCT','ePMI','ePMI2','eVM2',
-    'ePH','ePCO2','ePO2','eHCO3','eSpO2','ePAFI','eEABNota','eInterfaz',
+    'ePH','ePCO2','ePO2','eHCO3','eEB','eSpO2','ePAFI','eEABNota','eInterfaz',   // v3_266: faltaba eEB
     'eFC','eTAS','eTAD','eTAM','eSpO2Mon','eFRMon','ePIC','eEtCO2','eTemp',
     'eBalon','eMAP','eIO','eOSI','eComfortB','eSBS','eNRS','eOPS','eFLACC','eCAPD','eSOPHIA','eTal','eWoodDownes',
     'eRASS','eCPOT','eCAMICU','eVentSed','eDolorAuto','eDolorEscala','eOtrosFarmacos',
@@ -24467,7 +24467,7 @@ async function guardarEvolucion(){
   showToast('Evolución guardada','success');
   // Reset
   const nFields = ['eVT','eVTkg','eVM','eFR','eFRreal','ePEEP','eFiO2','eTi','ePausaInsp','ePC','ePpico','ePplat','ePEEPt','eDP','eCrs','eRinsp','eFlujo',
-    'eMP','eER','eCT','ePMI','ePH','ePCO2','ePO2','eHCO3','eSpO2','ePAFI',
+    'eMP','eER','eCT','ePMI','ePH','ePCO2','ePO2','eHCO3','eEB','eSpO2','ePAFI',   // v3_266: faltaba eEB
     'eOtrosFarmacos','ePVEtmin','eCuffM','eCuffT','eCuffN','eCanDI','eCanDE','eObs',
     'eFC','eTAS','eTAD','eTAM','eSpO2Mon','eFRMon','ePIC','eEtCO2','eTemp','eDolorEscala'];
   nFields.forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
