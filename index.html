@@ -1665,7 +1665,7 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
     </div>
     <div class="form-group">
       <label>¿Cada cuánto se atiende a este paciente?</label>
-      <select id="frecRapSelect">
+      <select id="frecRapSelect" onchange="frecRapActualizar()">
         <option value="1">Todos los días</option>
         <option value="2">Día por medio (cada 2 días)</option>
         <option value="3">Cada 3 días</option>
@@ -1674,6 +1674,10 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
         <option value="6">Cada 6 días</option>
         <option value="7">1 vez por semana</option>
       </select>
+    </div>
+    <div id="frecRapSug" style="font-size:12px;color:var(--text-muted);margin-top:6px"></div>
+    <div class="form-group" id="frecRapMotivoRow" style="display:none;margin-top:8px"><label>Motivo del cambio (obligatorio)</label>
+      <textarea id="frecRapMotivo" rows="2" placeholder="¿Por qué no se usa la frecuencia sugerida?"></textarea>
     </div>
     <p style="font-size:11px;color:var(--text-muted);margin-top:8px"><i class="ti ti-info-circle"></i> El contador se reinicia con cada evolución: el paciente vuelve a aparecer en "Para hoy" cuando se cumple el plazo desde la última atención.</p>
     <div class="modal-footer">
@@ -4776,6 +4780,18 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
               <option value="5">5 — Independiente en cualquier superficie</option>
             </select>
           </div>
+          <!-- v3_264: FAC previo a la internación (se guarda en el paciente y se precarga) -->
+          <div class="form-group" id="eFACPrevioGroup" style="display:none"><label>FAC previo a la internación</label>
+            <select id="eNeuroFACPrevio">
+              <option value="">-</option>
+              <option value="0">0 — No deambula</option>
+              <option value="1">1 — Asistencia de 2 personas</option>
+              <option value="2">2 — Asistencia continua de 1</option>
+              <option value="3">3 — Supervisión, sin contacto físico</option>
+              <option value="4">4 — Independiente en superficie plana</option>
+              <option value="5">5 — Independiente en cualquier superficie</option>
+            </select>
+          </div>
         </div>
 
         <!-- v3_154: TCT y ficha neurológica, solo para el grupo neurológico -->
@@ -5047,6 +5063,28 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
       <div class="form-section-title"><i class="ti ti-notes"></i> Observaciones / Evolución libre</div>
       <div class="form-group">
         <textarea id="eObs" rows="3" placeholder="Estado general del paciente, respuesta al tratamiento, novedades de la guardia, objetivos para la próxima guardia..."></textarea>
+      </div>
+    </div>
+
+    <!-- v3_264: frecuencia de atención sugerida -->
+    <div id="eFrecPanel" style="display:none">
+      <hr class="sep">
+      <div class="form-section">
+        <div class="form-section-title"><i class="ti ti-calendar-repeat"></i> Frecuencia de atención</div>
+        <div id="eFrecSugerida" style="font-size:13px;margin-bottom:8px"></div>
+        <div id="eFrecControles">
+          <div class="form-group"><label>Frecuencia asignada</label>
+            <select id="eFrecAsignada" onchange="frecMarcarManual()">
+              <option value="1">Todos los días</option>
+              <option value="3">Cada 3 días</option>
+              <option value="5">Cada 5 días</option>
+            </select>
+          </div>
+          <div class="form-group" id="eFrecMotivoRow" style="display:none"><label>Motivo del cambio (obligatorio)</label>
+            <textarea id="eFrecMotivo" rows="2" placeholder="¿Por qué no se usa la frecuencia sugerida?"></textarea>
+          </div>
+          <div id="eFrecProx" style="font-size:12px;color:var(--purple-600,#6d28d9);font-weight:600"></div>
+        </div>
       </div>
     </div>
 
@@ -7486,7 +7524,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_263';
+const APP_VERSION = 'v3_264';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -20294,6 +20332,11 @@ function diasHastaProxAtencion(p, todayStr){
   if(!ult) return 0; // sin evoluciones todavía: siempre aparece
   const trans = daysBetween(ult, todayStr);
   if(trans===null || trans<0) return 0;
+  // v3_264: en sala general el control que cae sábado pasa al viernes y el de domingo al lunes
+  if(typeof frecAplicaSala === 'function' && frecAplicaSala(p.sala)){
+    const d = daysBetween(todayStr, frecProximoControl(ult, f));
+    return (d===null || d<0) ? 0 : d;
+  }
   return Math.max(0, f - trans);
 }
 // "Toca hoy" = le corresponde atención hoy, o ya fue evolucionado hoy (sigue en el pase del día)
@@ -20313,14 +20356,39 @@ function openFrecRapida(id){
   _frecPacId = id;
   document.getElementById('frecRapNombre').textContent = `${p.apellido}, ${p.nombre}`;
   document.getElementById('frecRapSelect').value = String(frecPaciente(p));
+  { const m = document.getElementById('frecRapMotivo'); if(m) m.value = ''; }
+  frecRapActualizar();
   openModal('modalFrecRapida');
+}
+// v3_264: en sala general se muestra la sugerida y el cambio pide motivo
+function frecRapActualizar(){
+  const p = patients.find(x=>x.id===_frecPacId);
+  const sugEl = document.getElementById('frecRapSug'), motRow = document.getElementById('frecRapMotivoRow');
+  const sug = (p && frecAplicaSala(p.sala)) ? parseInt(p.frecSugerida) : NaN;
+  if(sugEl) sugEl.textContent = sug ? `Sugerida en la última evolución: ${(FREC_OPCIONES.find(o=>o[0]===sug)||[])[1]||('cada '+sug+' días')}` : '';
+  const nueva = parseInt(document.getElementById('frecRapSelect').value)||1;
+  if(motRow) motRow.style.display = (sug && nueva !== sug) ? '' : 'none';
 }
 async function guardarFrecRapida(){
   const p = patients.find(x=>x.id===_frecPacId);
   if(!p) return;
   const nueva = parseInt(document.getElementById('frecRapSelect').value)||1;
+  // v3_264
+  const sugR = frecAplicaSala(p.sala) ? parseInt(p.frecSugerida) : NaN;
+  const motR = (document.getElementById('frecRapMotivo')?.value || '').trim();
+  if(sugR && nueva !== sugR && nueva !== frecPaciente(p) && !motR){
+    showToast('Escribí el motivo por el que cambiás la frecuencia sugerida','error');
+    document.getElementById('frecRapMotivo')?.focus();
+    return;
+  }
   if(nueva !== frecPaciente(p)){
     p.frecAtencion = nueva;
+    if(frecAplicaSala(p.sala)){
+      p.frecHistorial = [ ...(p.frecHistorial || []), {
+        fecha: today(), quien: currentUser?.name || '', sugerida: sugR || null, asignada: nueva,
+        motivos: [], motivoCambio: motR, origen: 'cambio_rapido'
+      } ].slice(-60);
+    }
     const lbl = (FREC_OPCIONES.find(o=>o[0]===nueva)||[])[1] || ('cada '+nueva+' días');
     addLog('edit', `Cambió frecuencia de atención de ${p.apellido}, ${p.nombre} → ${lbl}`);
     await persistAll();
@@ -20329,6 +20397,247 @@ async function guardarFrecRapida(){
   closeModal('modalFrecRapida');
   renderAll();
 }
+
+// ══ v3_264: FRECUENCIA SUGERIDA ══════════════════════════
+// Objetiva la frecuencia de atención de los pacientes de sala general
+// (Cuidados Mínimos, Emergencias y cualquier sector que no sea crítico,
+// ambulatorio ni pediátrico). Surge del análisis retrospectivo de ~4.400
+// decisiones (jul–dic 2026) y de los criterios definidos por la jefatura.
+//   Paso 1 — criterios de atención diaria (cualquiera → todos los días)
+//   Paso 2 — FAC: 0–2 por debajo del previo → todos los días;
+//            0–2 igual o mejor que el previo → cada 3; 3–4 → cada 3; 5 → cada 5
+//   Paso 3 — el control que cae sábado pasa al viernes y el de domingo al lunes
+// La herramienta sugiere; el kine puede cambiarla dejando el motivo.
+const FREC_SALA_CRITICA = /(^|[^a-z])(uti|uci|uco)|(^|[^a-z])tim([^a-z]|$)|terapia|intensiv|cr[ií]tic|coronari|neonat/i;
+function frecAplicaSala(sala){
+  if(!sala) return false;
+  if(typeof esSectorAmbulatorio === 'function' && esSectorAmbulatorio(sala)) return false;
+  if(typeof esSalaPediatrica === 'function' && esSalaPediatrica(sala)) return false;
+  return !FREC_SALA_CRITICA.test(String(sala));
+}
+const FREC_OPCIONES_SUG = [[1,'Todos los días'],[3,'Cada 3 días'],[5,'Cada 5 días']];
+const FREC_TECNICAS_RESP = [
+  'Aspiración del LOF','Aspiración de VAA','Aspiración nasofaríngea',
+  'Tos asistida','Aerosolterapia','MDI (aerosol de dosis medida)','Nebulización',
+  'Aceleración del flujo espiratorio','Ciclo activo','PPI (Presión positiva intermitente)'
+];
+// De menor a mayor compromiso (para detectar deterioro respecto de la evolución previa)
+const FREC_ORDEN_CONCIENCIA = [
+  'Vigil y lúcido/a — colaborador/a',
+  'Vigil — parcialmente colaborador/a',
+  'Vigil — no colaborador/a',
+  'Somnoliento/a — responde al llamado',
+  'Somnoliento/a — no responde',
+  'Estuporoso/a'
+];
+const FREC_CONCIENCIA_GRAVE = ['Somnoliento/a — no responde','Estuporoso/a','Vigil — excitación psicomotriz'];
+
+function _frecDias(desde, hasta){
+  const a = new Date(desde + 'T12:00:00'), b = new Date(hasta + 'T12:00:00');
+  return Math.round((b - a) / 86400000);
+}
+function _frecSumar(iso, n){
+  const d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() + n);
+  const z = v => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`;
+}
+// Fecha del próximo control. Diario no se corre; el resto evita el fin de semana.
+function frecProximoControl(fechaISO, frec){
+  const n = parseInt(frec) || 1;
+  let x = _frecSumar(fechaISO, n);
+  if(n === 1) return x;
+  const dow = new Date(x + 'T12:00:00').getDay();   // 0 dom … 6 sáb
+  if(dow === 6) x = _frecSumar(x, -1);
+  else if(dow === 0) x = _frecSumar(x, 1);
+  return x;
+}
+
+/**
+ * @param p      paciente (sala, fEUTI, fISector)
+ * @param ev     evolución o foto del formulario: date, interfaz, interfazEsp, tecnicas,
+ *               secVAAcant, aerosolVia, neuroConciencia, neuroFAC, facPrevio, qxDiaPOP
+ * @param evPrev evolución clínica anterior (para el deterioro de conciencia)
+ * @returns {frec, motivos[], aplica}
+ */
+function calcularFrecuenciaSugerida(p, ev, evPrev){
+  if(!p || !frecAplicaSala(p.sala)) return { frec:null, motivos:[], aplica:false };
+  ev = ev || {};
+  const motivos = [];
+  const ie = ev.interfazEsp || '';
+  const itf = ev.interfaz || '';
+  const tec = Array.isArray(ev.tecnicas) ? ev.tecnicas : [];
+
+  // Paso 1 — criterios de atención diaria
+  if(ie.startsWith('TQT') || itf === 'TET' || itf.startsWith('TQT')) motivos.push('Vía aérea artificial');
+  if((ie && ie !== 'VAN_AA' && ie !== 'TQT_AA') || /O₂|O2|Venturi|reservorio|CNAF|VNI|Cánula nasal/i.test(itf)){
+    motivos.push('Requerimiento de O₂ / soporte');
+  }
+  if(tec.some(t => FREC_TECNICAS_RESP.includes(t)) || ev.secVAAcant || ev.aerosolVia){
+    motivos.push('Aspiración / kinesiología respiratoria');
+  }
+  const c = ev.neuroConciencia, cPrev = evPrev && evPrev.neuroConciencia;
+  const iC = FREC_ORDEN_CONCIENCIA.indexOf(c), iP = FREC_ORDEN_CONCIENCIA.indexOf(cPrev);
+  if(FREC_CONCIENCIA_GRAVE.includes(c) || (iC >= 0 && iP >= 0 && iC > iP)) motivos.push('Deterioro del estado de conciencia');
+  if(p.fEUTI && p.fISector && ev.date){
+    const d = _frecDias(p.fISector, ev.date);
+    if(d >= 0 && d < 3) motivos.push('Primeras 72 h post-UTI');
+  }
+  const pop = ev.qxDiaPOP;
+  if(pop !== null && pop !== undefined && pop !== '' && Number(pop) <= 3) motivos.push('POP inmediato (≤ día 3)');
+  if(motivos.length) return { frec:1, motivos, aplica:true };
+
+  // Paso 2 — FAC
+  const facRaw = ev.neuroFAC;
+  if(facRaw === null || facRaw === undefined || facRaw === '') return { frec:1, motivos:['FAC no registrado'], aplica:true };
+  const fac = Number(facRaw);
+  if(fac <= 2){
+    const prev = ev.facPrevio;
+    if(prev === null || prev === undefined || prev === '') return { frec:1, motivos:['FAC 0–2 sin FAC previo registrado'], aplica:true };
+    if(fac >= Number(prev)) return { frec:3, motivos:['FAC 0–2 igual al previo a la internación'], aplica:true };
+    return { frec:1, motivos:['FAC 0–2 por debajo del previo'], aplica:true };
+  }
+  if(fac <= 4) return { frec:3, motivos:['FAC 3–4'], aplica:true };
+  return { frec:5, motivos:['FAC 5'], aplica:true };
+}
+
+// ── Integración con el formulario de evolución ──
+function _frecEvoPrevia(pid, fecha, excluirId){
+  let mejor = null;
+  (typeof evoluciones !== 'undefined' ? evoluciones : []).forEach(e => {
+    if(e.patientId !== pid || e.tipo || e.id === excluirId || !e.neuroConciencia) return;
+    if(fecha && e.date > fecha) return;
+    if(!mejor || e.date > mejor.date || (e.date === mejor.date && (e.hora||'') > (mejor.hora||''))) mejor = e;
+  });
+  return mejor;
+}
+function _frecFAC_previoPaciente(p){
+  if(!p) return '';
+  if(p.facPrevio !== undefined && p.facPrevio !== null && p.facPrevio !== '') return String(p.facPrevio);
+  const f = (p.fichasNeuro || [])[0];
+  return (f && f.facPrev !== undefined && f.facPrev !== null && f.facPrev !== '') ? String(f.facPrev) : '';
+}
+function frecFotoFormulario(){
+  const G = id => document.getElementById(id)?.value?.trim() || '';
+  const tecnicas = [...document.querySelectorAll('#modalEvo .tag.active:not(#tagModSetting):not(#tagModSoporte):not(#tagHACOR):not(#tagSOFA)')].map(t => t.textContent.trim());
+  return {
+    date: G('eDate'),
+    interfaz: G('eInterfazPrincipal') || G('eInterfaz'),
+    interfazEsp: G('eInterfazEsp'),
+    tecnicas,
+    secVAAcant: G('eSecVAAcant'),
+    aerosolVia: document.getElementById('tagAerosol')?.classList.contains('active') ? 'si' : '',
+    neuroConciencia: G('eNeuroConciencia'),
+    neuroFAC: G('eNeuroFAC'),
+    facPrevio: G('eNeuroFACPrevio'),
+    qxDiaPOP: G('eQxDiaPOP')
+  };
+}
+function _frecVisible(id){ const el = document.getElementById(id); return !!(el && el.offsetParent !== null); }
+let _frecListeners = false;
+function frecPanelInit(p){
+  const panel = document.getElementById('eFrecPanel');
+  const prevGrp = document.getElementById('eFACPrevioGroup');
+  const aplica = !!p && frecAplicaSala(p.sala);
+  if(panel) panel.style.display = aplica ? '' : 'none';
+  if(prevGrp) prevGrp.style.display = aplica ? '' : 'none';
+  const sel = document.getElementById('eFrecAsignada');
+  if(sel){ sel.dataset.manual = ''; }
+  const mot = document.getElementById('eFrecMotivo'); if(mot) mot.value = '';
+  const fp = document.getElementById('eNeuroFACPrevio'); if(fp) fp.value = aplica ? _frecFAC_previoPaciente(p) : '';
+  if(!_frecListeners){
+    const modal = document.getElementById('modalEvo');
+    if(modal){
+      const h = () => setTimeout(frecPanelActualizar, 0);
+      modal.addEventListener('change', h);
+      modal.addEventListener('click', h);
+      _frecListeners = true;
+    }
+  }
+  frecPanelActualizar();
+}
+function frecPanelActualizar(){
+  const panel = document.getElementById('eFrecPanel');
+  if(!panel || panel.style.display === 'none') return;
+  if(typeof editingEvoId !== 'undefined' && editingEvoId){
+    document.getElementById('eFrecSugerida').innerHTML = '<span style="color:var(--text-muted)">Al editar una evolución anterior no se cambia la frecuencia vigente del paciente.</span>';
+    document.getElementById('eFrecControles').style.display = 'none';
+    return;
+  }
+  document.getElementById('eFrecControles').style.display = '';
+  const p = patients.find(x => x.id === currentEvoPacId);
+  const foto = frecFotoFormulario();
+  const r = calcularFrecuenciaSugerida(p, foto, _frecEvoPrevia(currentEvoPacId, foto.date, null));
+  if(!r.aplica){ panel.style.display = 'none'; return; }
+  const lbl = n => (FREC_OPCIONES_SUG.find(o => o[0] === n) || [])[1] || `Cada ${n} días`;
+  const sel = document.getElementById('eFrecAsignada');
+  if(sel && !sel.dataset.manual) sel.value = String(r.frec);
+  const asignada = parseInt(sel?.value) || r.frec;
+  panel.dataset.sugerida = String(r.frec);
+  const avisoFAC = (foto.neuroFAC === '' && !_frecVisible('eNeuroFAC'))
+    ? '<div style="font-size:11px;color:var(--amber-700,#b45309);margin-top:4px"><i class="ti ti-alert-triangle"></i> Para registrar el FAC el paciente tiene que tener grupo asignado y estar sin ARM.</div>' : '';
+  document.getElementById('eFrecSugerida').innerHTML =
+    `<div style="font-weight:700">Sugerida: ${lbl(r.frec)}</div>
+     <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${r.motivos.map(m => escapeHTML(m)).join(' · ')}</div>${avisoFAC}`;
+  const motRow = document.getElementById('eFrecMotivoRow');
+  if(motRow) motRow.style.display = asignada !== r.frec ? '' : 'none';
+  const fecha = foto.date || today();
+  const prox = frecProximoControl(fecha, asignada);
+  const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  document.getElementById('eFrecProx').textContent =
+    `Próximo control: ${dias[new Date(prox + 'T12:00:00').getDay()]} ${fmtDate(prox)}`;
+}
+function frecMarcarManual(){
+  const sel = document.getElementById('eFrecAsignada');
+  if(sel) sel.dataset.manual = '1';
+  frecPanelActualizar();
+}
+// Devuelve el texto del error o '' si se puede guardar
+function frecValidar(){
+  if(typeof editingEvoId !== 'undefined' && editingEvoId) return '';
+  const p = patients.find(x => x.id === currentEvoPacId);
+  if(!p || !frecAplicaSala(p.sala)) return '';
+  const G = id => document.getElementById(id)?.value?.trim() || '';
+  if(_frecVisible('eNeuroFAC') && G('eNeuroFAC') === '') return 'El FAC es obligatorio en este sector';
+  if(_frecVisible('eNeuroFACPrevio') && G('eNeuroFAC') !== '' && Number(G('eNeuroFAC')) <= 2 && G('eNeuroFACPrevio') === ''){
+    return 'Con FAC 0–2 indicá el FAC previo a la internación';
+  }
+  const panel = document.getElementById('eFrecPanel');
+  const sug = parseInt(panel?.dataset.sugerida);
+  const asig = parseInt(G('eFrecAsignada'));
+  if(sug && asig && asig !== sug && !G('eFrecMotivo')) return 'Escribí el motivo por el que cambiás la frecuencia sugerida';
+  return '';
+}
+// Completa la evolución nueva y actualiza la frecuencia vigente del paciente
+function frecAplicarAlGuardar(evo, p){
+  if(!evo || !p || !frecAplicaSala(p.sala)) return;
+  const G = id => document.getElementById(id)?.value?.trim() || '';
+  evo.facPrevio = G('eNeuroFACPrevio');
+  const r = calcularFrecuenciaSugerida(p, evo, _frecEvoPrevia(p.id, evo.date, evo.id));
+  if(!r.aplica) return;
+  const asignada = parseInt(G('eFrecAsignada')) || r.frec;
+  evo.frecSugerida = r.frec;
+  evo.frecMotivos = r.motivos;
+  evo.frecAsignada = asignada;
+  evo.frecMotivoCambio = asignada !== r.frec ? G('eFrecMotivo') : '';
+  evo.frecProxControl = frecProximoControl(evo.date, asignada);
+  if(evo.facPrevio !== '') p.facPrevio = evo.facPrevio;
+  // Una evolución cargada con fecha anterior a la última no pisa la frecuencia vigente
+  const ult = ultimaFechaAtencion(p.id);
+  if(ult && evo.date < ult) return;
+  const antes = frecPaciente(p);
+  p.frecAtencion = asignada;
+  p.frecSugerida = r.frec;
+  p.frecHistorial = [ ...(p.frecHistorial || []), {
+    fecha: evo.date, quien: currentUser?.name || '', sugerida: r.frec, asignada,
+    motivos: r.motivos, motivoCambio: evo.frecMotivoCambio, origen: 'evolucion'
+  } ].slice(-60);
+  if(asignada !== antes){
+    const lbl = (FREC_OPCIONES.find(o => o[0] === asignada) || [])[1] || ('cada ' + asignada + ' días');
+    addLog('edit', `Frecuencia de atención de ${p.apellido}, ${p.nombre} → ${lbl}${asignada !== r.frec ? ' (sugerida: ' + r.frec + '; motivo: ' + evo.frecMotivoCambio + ')' : ''}`);
+  }
+}
+// ══ fin v3_264 FRECUENCIA SUGERIDA ══
 
 function renderDashboard(){
   let activos = patients.filter(p=>p.estado==='Activo');
@@ -22179,6 +22488,7 @@ function openEvolucion(patientId){
   }
 
   actualizarContadorHistorial('evoHistCount', patientId);
+  frecPanelInit(p);   // v3_264
   openModal('modalEvo');
 }
 
@@ -23778,6 +24088,8 @@ function editarEvolucion(evoId){
   editingEvoId = evo.id;
   mostrarBannerEdicion(evo);     // v3_191
   precargarCamposEvolucion(evo);
+  { const fp = document.getElementById('eNeuroFACPrevio'); if(fp && evo.facPrevio !== undefined) fp.value = evo.facPrevio; }
+  frecPanelActualizar();   // v3_264
   // v3_112: si la evolución que se edita tiene un MRC cargado, mostrar el formulario
   // abierto (no colapsado) para poder verlo y modificarlo.
   if(evo.mrcTotal != null){
@@ -23854,6 +24166,7 @@ async function guardarEvolucion(){
       return;
     }
   }
+  { const errFrec = frecValidar(); if(errFrec){ showToast(errFrec,'error'); return; } }   // v3_264
   if(frenarSiVencida()) return;   // v3_198
   _guardandoEvo = true;
   const btnEvo = document.getElementById('btnGuardarEvo');
@@ -24078,6 +24391,16 @@ async function guardarEvolucion(){
       pAct.adecuacionKine = currentUser?.name || '';
       addLog('edit', `Adecuación terapéutica de ${pAct.apellido}, ${pAct.nombre}: ${fmtAdecuacion(previa)} → ${fmtAdecuacion(evo.adecuacion)}`);
     }
+  }
+
+  // ── v3_264: frecuencia de atención sugerida. Solo en cargas nuevas: editar
+  // una evolución vieja conserva lo que se decidió ese día y no toca al paciente.
+  if(!editingEvoId){
+    frecAplicarAlGuardar(evo, patients.find(x => x.id === currentEvoPacId));
+  } else {
+    const o = evoluciones.find(x => x.id === editingEvoId);
+    if(o) ['facPrevio','frecSugerida','frecAsignada','frecMotivos','frecMotivoCambio','frecProxControl']
+      .forEach(k => { if(o[k] !== undefined) evo[k] = o[k]; });
   }
 
   const editandoId = editingEvoId;
