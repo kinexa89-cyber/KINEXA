@@ -7524,7 +7524,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_268';
+const APP_VERSION = 'v3_269';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -20332,9 +20332,13 @@ let dashFrecFiltro = 'hoy'; // 'hoy' = solo los que tocan hoy | 'todos'
 const FREC_OPCIONES = [[1,'Todos los días'],[2,'Día por medio'],[3,'Cada 3 días'],[4,'Cada 4 días'],[5,'Cada 5 días'],[6,'Cada 6 días'],[7,'1 vez por semana']];
 function frecPaciente(p){ const f = parseInt(p?.frecAtencion); return (f>=1 && f<=7) ? f : 1; }
 function frecLabelCorto(f){ return f===2 ? 'Día x medio' : f===7 ? '1×/sem' : `c/${f} días`; }
+// v3_269: solo cuentan las evoluciones clínicas. Los movimientos (cambio de cama,
+// traslado, alta, óbito, reingreso) también se guardan como evolución con "tipo",
+// y un cambio de cama hacía figurar al paciente como "ya visto": con frecuencia
+// espaciada desaparecía de "Para hoy" sin que nadie lo hubiera atendido.
 function ultimaFechaAtencion(pid){
   let max = null;
-  evoluciones.forEach(e=>{ if(e.patientId===pid && e.date && (!max || e.date>max)) max = e.date; });
+  evoluciones.forEach(e=>{ if(e.patientId===pid && !e.tipo && e.date && (!max || e.date>max)) max = e.date; });
   return max;
 }
 // Días que faltan para la próxima atención (0 = toca hoy o está atrasado)
@@ -20354,7 +20358,7 @@ function diasHastaProxAtencion(p, todayStr){
 }
 // "Toca hoy" = le corresponde atención hoy, o ya fue evolucionado hoy (sigue en el pase del día)
 function tocaHoy(p, todayStr){
-  if(evoluciones.some(e=>e.patientId===p.id && e.date===todayStr)) return true;
+  if(evoluciones.some(e=>e.patientId===p.id && e.date===todayStr && !e.tipo)) return true;   // v3_269
   return diasHastaProxAtencion(p, todayStr) === 0;
 }
 function setDashFrecFiltro(v){
@@ -20693,12 +20697,12 @@ function renderDashboard(){
   });
 
   const todayStr = today();
-  const evosHoy = evoluciones.filter(e=>e.date===todayStr && activos.some(p=>p.id===e.patientId));
+  const evosHoy = evoluciones.filter(e=>e.date===todayStr && !e.tipo && activos.some(p=>p.id===e.patientId));   // v3_269
   // v3_110: el conteo de ARM sale del estado ventilatorio real (última evolución)
   const conARM = activos.filter(p=>{ const c = estadoVentPaciente(p).cod; return c==='ARM_TET' || c==='ARM_TQT'; });
   const conTQT = activos.filter(p=> (p.tqt && p.tqt !== 'No') || p.tqtMin === 'Sí');
   // v3_140: "sin evolución hoy" cuenta solo a los que les toca atención hoy
-  const sinEvo = activos.filter(p=> diasHastaProxAtencion(p, todayStr)===0 && !evoluciones.some(e=>e.patientId===p.id && e.date===todayStr));
+  const sinEvo = activos.filter(p=> diasHastaProxAtencion(p, todayStr)===0 && !evoluciones.some(e=>e.patientId===p.id && e.date===todayStr && !e.tipo));   // v3_269
   const esMin = ES_MINIMOS(currentSector);
 
   // v3_140: lista a mostrar según filtro de frecuencia
