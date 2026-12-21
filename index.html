@@ -830,6 +830,7 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
 .ficha-res{ background:var(--purple-50); border:1px solid #DDD6FE; border-radius:14px; padding:10px; margin-bottom:12px;
   display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--text,#1F1A2E); }
 .ficha-res.abierta{ max-height:58vh; overflow-y:auto; }
+#histRapFicha .ficha-res.abierta{ max-height:none; overflow:visible; }   /* v3_272: scrollea con el historial */
 .ficha-res b{ font-weight:700; }
 .fr-ident-1{ font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .fr-ident-2{ font-size:14.5px; font-weight:600; margin-top:1px; }
@@ -7109,9 +7110,12 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
       </div>
       <button class="modal-close" onclick="closeModal('modalHistRapido')">&times;</button>
     </div>
-    <!-- v3_270: ficha resumen fija arriba; scrollean solo las evoluciones -->
-    <div id="histRapFicha"></div>
-    <div id="histRapContent" style="max-height:70vh;overflow-y:auto;padding-right:4px"></div>
+    <!-- v3_272: la ficha resumen scrollea junto con las evoluciones (al bajar se va
+         para arriba y deja toda la pantalla para el historial) -->
+    <div id="histRapScroll" style="max-height:max(320px, calc(100vh - 210px));overflow-y:auto;padding-right:4px">
+      <div id="histRapFicha"></div>
+      <div id="histRapContent"></div>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modalHistRapido')">Cerrar</button>
       <button class="btn btn-primary" id="histRapBtnNueva" onclick="closeModal('modalHistRapido');abrirEvolucionDesdeHistorial()">
@@ -7579,7 +7583,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_271';
+const APP_VERSION = 'v3_272';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -20617,7 +20621,6 @@ function renderFichaResumen(elId, patientId, contexto){
     console.error('Ficha resumen:', e);
     el.innerHTML = '';
   }
-  if(elId === 'histRapFicha') _ajustarAltoHistorial();
 }
 
 function fichaToggle(elId){
@@ -20634,15 +20637,7 @@ function refrescarFichasResumen(){
   });
 }
 
-// En el relojito la ficha queda fija y scrollean solo las evoluciones: el
-// listado se achica para que todo entre en la pantalla del celular.
-function _ajustarAltoHistorial(){
-  const f = document.getElementById('histRapFicha');
-  const c = document.getElementById('histRapContent');
-  if(!f || !c) return;
-  const h = f.offsetHeight || 0;
-  c.style.maxHeight = h ? `max(220px, calc(100vh - ${h + 230}px))` : '70vh';
-}
+
 
 async function openHistorialRapido(patientId, desdeEvolucion){
   const p = patients.find(x=>x.id===patientId);
@@ -20684,7 +20679,8 @@ async function openHistorialRapido(patientId, desdeEvolucion){
   const btnNueva = document.getElementById('histRapBtnNueva');
   if(btnNueva) btnNueva.style.display = desdeEvolucion ? 'none' : '';
   openModal('modalHistRapido');
-  renderFichaResumen('histRapFicha', patientId, 'hist');   // v3_270 (después de abrir: mide su alto)
+  renderFichaResumen('histRapFicha', patientId, 'hist');   // v3_270
+  { const sc = document.getElementById('histRapScroll'); if(sc) sc.scrollTop = 0; }   // v3_272
   refrescarEvalDegNube().then(cambio => { if(cambio) refrescarFichasResumen(); }).catch(() => {});   // v3_271
 }
 
