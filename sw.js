@@ -8,7 +8,7 @@
 //  cambiá el número de VERSION de abajo. Eso hace que el navegador
 //  detecte el cambio y actualice la app sola.
 // ══════════════════════════════════════════════════════════════
-const VERSION = 'kinexa-v3_270';
+const VERSION = 'kinexa-v3_271';
 
 // Instalación: activar la versión nueva sin esperar
 self.addEventListener('install', (event) => {

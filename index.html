@@ -7123,7 +7123,7 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
 
 <!-- ════ MODAL EGRESO / TRASLADO ════ -->
 <!-- ── HISTORIAL DE DEGLUCIÓN (v3_207) ── -->
-<div class="modal-overlay" id="modalDegHistorial">
+<div class="modal-overlay modal-alto" id="modalDegHistorial"><!-- v3_271: alto, se abre desde el historial -->
   <div class="modal" style="max-width:600px">
     <div class="modal-header">
       <div>
@@ -7579,7 +7579,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_270';
+const APP_VERSION = 'v3_271';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -8908,8 +8908,23 @@ function evalDegEsDeEstaInst(ev){
   return DATOS_COMPLETOS && patients.some(p => String(p.id) === String(ev.patientId));
 }
 
+// v3_271: las evaluaciones que carga OTRO kine solo se bajaban al entrar a la
+// app. Ahora también se piden al abrir el historial o una evolución (como
+// mucho una vez por minuto), así el GUSS de un compañero aparece sin tener
+// que cerrar sesión ni sincronizar a mano.
+let _evalDegUltRefresco = 0;
+async function refrescarEvalDegNube(){
+  if(DEMO || !TOKEN) return false;
+  if(Date.now() - _evalDegUltRefresco < 60000) return false;
+  const firma = () => evalDeglusion.map(e => e && (e.id + ':' + (e.resultado||'') + ':' + (e._borrada?1:0))).join('|');
+  const antes = firma();
+  await cargarEvalDeglusionNube();
+  return firma() !== antes;
+}
+
 async function cargarEvalDeglusionNube(){
   if(DEMO || !TOKEN) return;
+  _evalDegUltRefresco = Date.now();
   let nube;
   try {
     nube = await rpcTodo('kinexa_registros_pag', 'kinexa_registros', { p_token:TOKEN, p_tipo:'eval_deg' });
@@ -20670,6 +20685,7 @@ async function openHistorialRapido(patientId, desdeEvolucion){
   if(btnNueva) btnNueva.style.display = desdeEvolucion ? 'none' : '';
   openModal('modalHistRapido');
   renderFichaResumen('histRapFicha', patientId, 'hist');   // v3_270 (después de abrir: mide su alto)
+  refrescarEvalDegNube().then(cambio => { if(cambio) refrescarFichasResumen(); }).catch(() => {});   // v3_271
 }
 
 // ════════════════════════════════════════════════════════
@@ -22997,6 +23013,10 @@ function openEvolucion(patientId){
   renderBannerDeglusion(patientId);
   actualizarAccesoDeglusion();   // v3_211
   renderFichaResumen('evoFichaResumen', patientId, 'evo');   // v3_270
+  refrescarEvalDegNube().then(cambio => {                    // v3_271
+    if(!cambio || currentEvoPacId !== patientId) return;
+    renderBannerDeglusion(patientId); actualizarAccesoDeglusion(); refrescarFichasResumen();
+  }).catch(() => {});
 
   // ── Banner ALERTA IMPORTANTE (v3_111) ─────────────────────
   // v3_213: se puede editar acá mismo. Antes había que salir de la evolución,
