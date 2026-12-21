@@ -826,6 +826,56 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
 .frec-btn.active{ background:#fff; color:var(--blue-800); box-shadow:0 1px 3px rgba(0,0,0,.12); }
 .patient-row.row-frec-off{ opacity:.55; }
 .patient-row.row-frec-off:hover{ opacity:.85; }
+/* ── v3_270: ficha resumen del paciente (historial y evolución) ── */
+.ficha-res{ background:var(--purple-50); border:1px solid #DDD6FE; border-radius:14px; padding:10px; margin-bottom:12px;
+  display:flex; flex-direction:column; gap:8px; font-size:13px; color:var(--text,#1F1A2E); }
+.ficha-res.abierta{ max-height:58vh; overflow-y:auto; }
+.ficha-res b{ font-weight:700; }
+.fr-ident-1{ font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.fr-ident-2{ font-size:14.5px; font-weight:600; margin-top:1px; }
+.fr-cargar{ font:inherit; font-size:12px; font-weight:600; color:var(--purple-800); background:#fff; border:1px dashed var(--purple-400);
+  border-radius:8px; padding:2px 8px; cursor:pointer; }
+.fr-falta{ color:var(--amber-600); font-weight:600; }
+.fr-dias{ display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:6px; }
+.fr-dia{ background:#fff; border-radius:9px; padding:5px 8px; display:flex; flex-direction:column; min-width:0; }
+.fr-dia span{ font-size:10.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fr-dia b{ font-size:15px; }
+.fr-dia-arm span, .fr-dia-arm b{ color:var(--amber-600); }
+.fr-caja{ background:#fff; border-radius:11px; padding:8px 9px; display:flex; flex-direction:column; gap:5px; min-width:0; }
+.fr-sop-fila{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.fr-sop-txt{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0; }
+.fr-sop-badge{ font-size:12.5px !important; padding:4px 9px !important; }
+.fr-sop-det{ font-size:12.5px; color:var(--text-muted); }
+.fr-tend{ width:42px; height:42px; flex-shrink:0; border-radius:11px; border:1px solid #DDD6FE; background:var(--purple-50);
+  color:var(--purple-800); font-size:20px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.fr-set{ font-size:12.5px; line-height:1.45; }
+.fr-set-grid{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:5px; }
+.fr-set-grid > div{ background:var(--purple-50); border-radius:8px; padding:4px 6px; font-size:12.5px; }
+.fr-set-grid span{ display:block; font-size:10.5px; color:var(--text-muted); }
+.fr-nota{ font-size:11px; color:var(--text-muted); }
+.fr-dos{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
+.fr-mini{ gap:2px; }
+.fr-mini b{ font-size:12.5px; }
+.fr-gris b{ color:var(--text-muted); font-weight:600; }
+.fr-rot{ font-size:10.5px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.03em; display:flex; align-items:center; gap:6px; }
+.fr-link{ font:inherit; font-size:11px; text-transform:none; letter-spacing:0; color:var(--purple-800); background:none; border:none; padding:0; cursor:pointer; text-decoration:underline; }
+.fr-chips{ display:flex; flex-wrap:wrap; gap:4px; }
+.fr-chips span{ background:var(--purple-50); border-radius:7px; padding:2px 6px; font-size:11.5px; }
+.fr-chips span:last-child{ background:var(--teal-50); color:var(--teal-800); font-weight:700; }
+.fr-alertas{ display:flex; flex-direction:column; gap:5px; }
+.fr-alerta, .fr-adec{ border-radius:9px; padding:5px 9px; font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:6px; }
+.fr-alerta{ background:var(--red-50); color:var(--red-800); border:1px solid var(--red-100); }
+.fr-alertas:not(.fr-alertas-full) .fr-alerta{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+.fr-alerta i, .fr-adec i{ margin-right:4px; }
+.fr-adec{ background:var(--amber-50); color:var(--amber-800); }
+.fr-adec-red{ background:var(--red-50); color:var(--red-800); }
+.fr-adec-blue{ background:#E6F0FB; color:#1E3A8A; }
+.fr-hitos{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; font-size:12.5px; }
+.fr-hitos li{ display:flex; gap:10px; }
+.fr-hitos li span{ width:48px; flex-shrink:0; color:var(--text-muted); }
+.fr-pie{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.fr-toggle{ font:inherit; font-size:13px; font-weight:600; color:var(--purple-800); background:none; border:none; cursor:pointer;
+  min-height:40px; display:flex; align-items:center; gap:4px; padding:0 4px; }
 </style>
 </head>
 <body>
@@ -2679,6 +2729,9 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
       <span><span class="lc-sw lc-man"></span>Carga manual</span>
       <span><span class="lc-sw lc-auto"></span>Cálculo automático</span>
     </div>
+
+    <!-- v3_270: ficha resumen del paciente -->
+    <div id="evoFichaResumen"></div>
 
     <!-- Datos básicos de la guardia -->
     <div class="form-section">
@@ -7056,6 +7109,8 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
       </div>
       <button class="modal-close" onclick="closeModal('modalHistRapido')">&times;</button>
     </div>
+    <!-- v3_270: ficha resumen fija arriba; scrollean solo las evoluciones -->
+    <div id="histRapFicha"></div>
     <div id="histRapContent" style="max-height:70vh;overflow-y:auto;padding-right:4px"></div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modalHistRapido')">Cerrar</button>
@@ -7524,7 +7579,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_269';
+const APP_VERSION = 'v3_270';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -8635,6 +8690,7 @@ async function loadFromSupabase(){
     marcarTodoSincronizado();   // v3_150: lo recién bajado ya está en la nube
     reinyectarOutbox();         // v3_180
     saveEvos();
+    await cargarEvalDeglusionNube();   // v3_270
     setSyncStatus(_outbox.length ? 'error' : 'ok');
     actualizarIndicadorPendientes();
     renderAll();
@@ -8727,7 +8783,10 @@ function _huella(txt){
 // Después de bajar datos, lo local y lo de la nube son idénticos: se anota
 // la huella de todo para no reenviar nada que no se haya tocado.
 function marcarTodoSincronizado(){
-  _huellas = {};
+  // v3_270: las huellas de deglución las maneja cargarEvalDeglusionNube(); acá
+  // solo se conservan (si se borraran, se volverían a subir todas cada vez).
+  const deg = Object.fromEntries(Object.entries(_huellas).filter(([k]) => k.startsWith('eval_deg:')));
+  _huellas = deg;
   for(const p of patients){ if(p?.id) _huellas['paciente:'+p.id] = _huella(JSON.stringify(_limpiarObj(p))); }
   for(const e of evoluciones){ if(e?.id) _huellas['evolucion:'+e.id] = _huella(JSON.stringify(_limpiarObj(e))); }
 }
@@ -8817,6 +8876,10 @@ function reinyectarOutbox(){
       const rec = { ...it.data, id:_numId(it.id), patientId:_numId(it.data.patientId) };
       const i = evoluciones.findIndex(x => String(x.id) === String(it.id));
       if(i >= 0) evoluciones[i] = rec; else evoluciones.unshift(rec);
+    } else if(it.tipo === 'eval_deg'){   // v3_270
+      const rec = { ...it.data, id:_numId(it.id), patientId:_numId(it.data.patientId) };
+      const i = evalDeglusion.findIndex(x => String(x.id) === String(it.id));
+      if(i >= 0) evalDeglusion[i] = rec; else evalDeglusion.unshift(rec);
     }
   });
 }
@@ -8833,6 +8896,47 @@ function actualizarIndicadorPendientes(){
     : 'Todo sincronizado. Tocá para actualizar desde la nube.';
 }
 
+// ── v3_270: evaluaciones de deglución en la nube ─────────────────
+// El dispositivo no separa los datos por institución, y hay kines que entran a
+// más de una. Una evaluación vieja (sin institución anotada) se sube solo si su
+// paciente está en la lista completa de esta institución.
+function evalDegEsDeEstaInst(ev){
+  if(!ev || !ev.id || !ev.patientId || DEMO) return false;
+  const inst = currentUser?.institucion_id;
+  if(inst == null) return false;
+  if(ev.institucion_id != null) return Number(ev.institucion_id) === Number(inst);
+  return DATOS_COMPLETOS && patients.some(p => String(p.id) === String(ev.patientId));
+}
+
+async function cargarEvalDeglusionNube(){
+  if(DEMO || !TOKEN) return;
+  let nube;
+  try {
+    nube = await rpcTodo('kinexa_registros_pag', 'kinexa_registros', { p_token:TOKEN, p_tipo:'eval_deg' });
+  } catch(e){
+    console.warn('No se pudieron bajar las evaluaciones de deglución:', e);
+    return;   // quedan las del dispositivo
+  }
+  const inst = currentUser?.institucion_id;
+  const porId = new Map();
+  // Primero lo del dispositivo; lo de la nube pisa lo local con el mismo id,
+  // salvo que esté en la cola sin subir (eso es más nuevo).
+  evalDeglusion.forEach(ev => { if(ev && ev.id != null) porId.set(String(ev.id), ev); });
+  const pendientes = new Set(_outbox.filter(x => x.tipo === 'eval_deg').map(x => String(x.id)));
+  (nube || []).forEach(d => {
+    if(!d || d.id == null) return;
+    const ev = { ...d, id:_numId(d.id), patientId:_numId(d.patientId), institucion_id: d.institucion_id ?? inst };
+    if(!pendientes.has(String(ev.id))) porId.set(String(ev.id), ev);
+    _huellas['eval_deg:'+ev.id] = _huella(JSON.stringify(_limpiarObj(ev)));
+  });
+  // Más nueva primero: el resto de la app toma la primera como "la última"
+  evalDeglusion = [...porId.values()].sort((a, b) =>
+    String(b.fecha||'').localeCompare(String(a.fecha||'')) || (Number(b.id)||0) - (Number(a.id)||0));
+  saveEvalDeg();
+  // Las del dispositivo que todavía no están en la nube se suben ahora
+  if((nube || []).length < evalDeglusion.filter(evalDegEsDeEstaInst).length) saveToSupabase();
+}
+
 async function saveToSupabase(){
   if(DEMO){ setSyncStatus('ok'); return true; }
   // Todo lo que cambió respecto de la última sincronización va a la cola
@@ -8845,6 +8949,15 @@ async function saveToSupabase(){
     if(!e?.id || !e.patientId) continue;
     const json = JSON.stringify(_limpiarObj(e)), clave = 'evolucion:'+e.id, h = _huella(json);
     if(_huellas[clave] !== h) encolar({ clave, h, tipo:'evolucion', id:e.id, data:JSON.parse(json) });
+  }
+  // v3_270: las evaluaciones de deglución (GUSS-ICU y formal) vivían solo en el
+  // celular donde se hicieron: el de guardia no las veía y se perdían al borrar
+  // el navegador. Ahora suben como un registro más (tipo 'eval_deg').
+  for(const ev of evalDeglusion){
+    if(!evalDegEsDeEstaInst(ev)) continue;
+    if(ev.institucion_id == null) ev.institucion_id = currentUser.institucion_id;
+    const json = JSON.stringify(_limpiarObj(ev)), clave = 'eval_deg:'+ev.id, h = _huella(json);
+    if(_huellas[clave] !== h) encolar({ clave, h, tipo:'eval_deg', id:ev.id, data:JSON.parse(json) });
   }
   actualizarIndicadorPendientes();
   if(!_outbox.length){ setSyncStatus('ok'); return true; }
@@ -20123,6 +20236,399 @@ async function completarHistorialPaciente(patientId){
 }
 const _historialCompleto = new Set();
 
+// ════════════════════════════════════════════════════════
+//  v3_270 — FICHA RESUMEN DEL PACIENTE
+// ════════════════════════════════════════════════════════
+// Va arriba del historial (relojito) y del formulario de evolución. Junta en
+// un solo lugar lo que antes había que ir a buscar a la edición del ingreso o
+// evolución por evolución: edad, diagnóstico, días, soporte actual, último
+// set, deglución, movilidad, alertas e hitos.
+// · Todo dato que sale de una evolución dice de qué fecha es.
+// · Lo que no está cargado como campo y se deduce de las evoluciones (días de
+//   TQT, días de ARM sin fecha de inicio, desde cuándo está en un soporte) se
+//   marca con "~", para que nadie lo lea como un dato registrado.
+const FICHA_MOV_ESCALA = [
+  ['Movilización pasiva', 'Pasiva'],
+  ['Movilización activo-asistida', 'Activo-asistida'],
+  ['Movilización activa', 'Activa'],
+  ['Sedestación al borde de la cama', 'Sedestación'],
+  ['Sedestación en silla', 'Sedestación en silla'],
+  ['Bipedestación', 'Bipedestación'],
+  ['Premarcha', 'Premarcha'],
+  ['Marcha en habitación', 'Marcha'],
+];
+let _fichaAbierta = false;          // compacta por defecto; se recuerda en la sesión
+const _fichaUltima = {};            // elId → { pid, contexto }
+
+function _fichaNum(v){
+  const n = parseFloat(String(v ?? '').replace(',', '.').replace('%', ''));
+  return Number.isFinite(n) ? n : null;
+}
+function _fichaFiO2(v){
+  const n = _fichaNum(v);
+  if(n === null) return null;
+  return n <= 1 ? Math.round(n * 100) : Math.round(n);
+}
+function _fichaNumTxt(n, dec){
+  if(n === null || n === undefined) return '';
+  return (dec ? Number(n).toFixed(dec) : String(Math.round(n))).replace('.', ',');
+}
+function _fichaSumarDias(fecha, n){
+  const d = new Date(fecha + 'T12:00:00');
+  d.setDate(d.getDate() + n);
+  const p2 = x => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+}
+function _fichaDiaN(desde, hoy){
+  const d = daysBetween(desde, hoy);
+  return (d === null || d < 0) ? null : d + 1;
+}
+function _fichaFechaCorta(f){
+  const m = String(f || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+  return m ? `${m[2]}/${m[1]}` : '—';
+}
+
+// Evoluciones clínicas de la internación actual, de la más vieja a la más nueva
+function _fichaEvos(p){
+  const desde = ingresoActual(p);
+  return evoluciones
+    .filter(e => e.patientId === p.id && !e.tipo && e.date && (!desde || String(e.date) >= String(desde)))
+    .sort((a, b) => _claveCrono(a).localeCompare(_claveCrono(b)));
+}
+
+// Desde qué fecha viene sin cortar un estado, mirando las evoluciones con datos
+// ventilatorios de atrás para adelante. null si la última no lo cumple.
+function _fichaInicioTramo(evosVent, cumple){
+  let desde = null;
+  for(let i = evosVent.length - 1; i >= 0; i--){
+    if(!cumple(evosVent[i])) break;
+    desde = evosVent[i].date;
+  }
+  return desde;
+}
+
+const _fichaEsTQT = e => !!e && (
+     (!e.interfazEsp && e.interfaz === 'TQT')
+  || ['TQT_O2', 'TQT_AA'].includes(e.interfazEsp || '')
+  || e.soporteFinal?.armVia === 'TQT');
+
+// ── Soporte actual ──────────────────────────────────────────
+function fichaSoporte(p, evos, hoy){
+  const est = estadoVentPaciente(p);
+  const vent = evos.filter(e => e.interfaz || e.interfazEsp);
+  const ult = vent[vent.length - 1] || null;
+  const res = { est, ult, enARM: est.cod === 'ARM_TET' || est.cod === 'ARM_TQT',
+                titulo: est.label, detalle: [], armDia: null, armInferido: false, cls: est.cls };
+
+  // Días de ARM: desde la fecha de inicio cargada; si no hay, desde el primer
+  // día del tramo actual en ARM según las evoluciones (inferido).
+  if(res.enARM){
+    const tramo = _fichaInicioTramo(vent, e => evoEnARMinvasiva(e) || evoTerminaEnARM(e));
+    if(p.inicioARM && (!tramo || String(p.inicioARM) <= String(tramo))){
+      res.armDia = _fichaDiaN(p.inicioARM, hoy);
+    } else if(tramo){
+      res.armDia = _fichaDiaN(tramo, hoy); res.armInferido = true;
+    }
+  }
+
+  // TQT: no hay fecha de traqueostomía cargada. Se toma el primer registro con
+  // TQT de esta internación, o la asistencia a la TQT percutánea si es anterior.
+  let tqtDesde = null, tqtPorTag = false;
+  if(est.cod === 'ARM_TQT' || est.cod === 'TQT_VE'){
+    const primera = evos.find(_fichaEsTQT);
+    const tag = evos.find(e => tecList(e).some(t => _normPrest(t) === _normPrest('Asistencia TQT percutánea')));
+    if(tag && (!primera || String(tag.date) <= String(primera.date))){ tqtDesde = tag.date; tqtPorTag = true; }
+    else if(primera) tqtDesde = primera.date;
+  }
+  const diam = [...evos].reverse().find(e => e.armDiametro)?.armDiametro || '';
+  const tqtTxt = tqtDesde
+    ? `TQT día ${tqtPorTag ? '' : '~'}${_fichaDiaN(tqtDesde, hoy)} (desde ${_fichaFechaCorta(tqtDesde)})`
+    : 'TQT';
+
+  if(est.cod === 'ARM_TET'){
+    res.titulo = 'ARM + TET';
+    if(diam) res.detalle.push(`tubo ${String(diam).replace('.', ',')}`);
+  } else if(est.cod === 'ARM_TQT'){
+    res.titulo = 'TQT + ARM';
+    res.detalle.push(tqtTxt);
+    if(diam) res.detalle.push(`cánula ${String(diam).replace('.', ',')}`);
+  } else if(est.cod === 'TQT_VE'){
+    res.titulo = 'TQT VE';
+    res.detalle.push(tqtTxt);
+    if(diam) res.detalle.push(`cánula ${String(diam).replace('.', ',')}`);
+    const noches = nochesVentilacionEspontanea(p.id, hoy);
+    if(noches !== null) res.detalle.push(`${noches} noche${noches === 1 ? '' : 's'} sin ARM`);
+    if(ult && ult.interfazEsp === 'TQT_O2') res.detalle.push(ult.tqtFlujo ? `O₂ ${String(ult.tqtFlujo).replace('.', ',')} L/min` : 'con O₂');
+  } else if(ult){
+    // Vía aérea natural: el dispositivo y a cuánto. Algunas evoluciones traen
+    // solo la interfaz específica (VAN_AA, VAN_O2…): se traduce.
+    const esp = ult.interfazEsp || '';
+    const DESDE_ESP = { VAN_AA:'Aire ambiente', CNAF:'CNAF', VNI:'VNI', VNI_CNAF:'VNI + CNAF alternado' };
+    const decanulado = ['TQT_AA', 'TQT_O2'].includes(esp);
+    const i = decanulado ? '' : (ult.interfaz || DESDE_ESP[esp] || (esp === 'VAN_O2' ? 'O₂' : ''));
+    const fio2 = _fichaFiO2(ult.vniFio2);
+    const mapa = {
+      'Aire ambiente':      () => ['Aire ambiente', []],
+      'Cánula nasal':       () => ['O₂ · Cánula nasal', ult.cnFlujo ? [`${String(ult.cnFlujo).replace('.', ',')} L/min`] : []],
+      'Máscara Venturi':    () => ['O₂ · Máscara Venturi', ult.mvFio2 ? [String(ult.mvFio2)] : []],
+      'Máscara reservorio': () => ['O₂ · Máscara reservorio', ult.mrFlujo ? [`${ult.mrFlujo} L/min`] : []],
+      'CNAF':               () => ['CNAF', [ult.cnafFlujo ? `${ult.cnafFlujo} L/min` : '', ult.cnafFio2 ? `FiO₂ ${_fichaFiO2(ult.cnafFio2)}%` : ''].filter(Boolean)],
+      'VNI':                () => ['VNI', [ult.vniModo || '', (ult.vniPi || ult.vniPeep) ? `${ult.vniPi || '—'}/${ult.vniPeep || '—'}` : '', fio2 !== null ? `FiO₂ ${fio2}%` : ''].filter(Boolean)],
+      'VNI + CNAF alternado': () => ['VNI + CNAF', []],
+    };
+    const [tit, det] = (mapa[i] || (() => [decanulado ? 'VAN (decanulado)' : (i || 'Vía aérea natural'), []]))();
+    res.titulo = tit;
+    res.detalle.push(...det);
+    if(ult.rox) res.detalle.push(`ROX ${_fichaNumTxt(_fichaNum(ult.rox), 1)}`);
+    // Desde cuándo está con ese mismo soporte
+    if(i && i !== 'Aire ambiente' && i !== 'O₂'){
+      const desde = _fichaInicioTramo(vent, e => (e.interfaz || DESDE_ESP[e.interfazEsp] || '') === i);
+      if(desde) res.detalle.unshift(`día ~${_fichaDiaN(desde, hoy)}`);
+    }
+    res.cls = (i === 'Aire ambiente' || !i) ? 'badge-teal' : (i === 'VNI' || i === 'CNAF' || i.startsWith('VNI')) ? 'badge-purple' : 'badge-blue';
+  } else {
+    res.titulo = 'Vía aérea natural';   // sin evoluciones con datos ventilatorios
+  }
+  return res;
+}
+
+// ── Último set ventilatorio y comparación con el anterior ───
+function fichaSet(evos){
+  const conSet = evos.filter(e => e.modo && evoEnARMinvasiva(e));
+  const u = conSet[conSet.length - 1];
+  if(!u) return null;
+  const a = conSet[conSet.length - 2] || null;
+  // mejor = 'baja' | 'sube' | null (neutro)
+  const item = (k, rot, fmt, mejor) => {
+    const v = k === 'fio2' ? _fichaFiO2(u[k]) : _fichaNum(u[k]);
+    if(v === null) return null;
+    const va = a ? (k === 'fio2' ? _fichaFiO2(a[k]) : _fichaNum(a[k])) : null;
+    let flecha = '', color = '';
+    if(va !== null && va !== v){
+      const sube = v > va;
+      flecha = sube ? '↑' : '↓';
+      color = !mejor ? 'var(--text-muted)'
+        : ((mejor === 'sube') === sube ? 'var(--teal-600)' : 'var(--red-600)');
+    }
+    return { k, rot, txt: fmt(v), prev: va !== null ? fmt(va) : '', flecha, color };
+  };
+  const items = [
+    item('vt',    'VT',    v => `${Math.round(v)} ml`, null),
+    item('vtkg',  'ml/kg', v => _fichaNumTxt(v, 1), null),
+    item('peep',  'PEEP',  v => _fichaNumTxt(v), null),
+    item('fio2',  'FiO₂',  v => `${v}%`, 'baja'),
+    item('pplat', 'Pplat', v => _fichaNumTxt(v), 'baja'),
+    item('dp',    'DP',    v => _fichaNumTxt(v), 'baja'),
+    item('pafi',  'PaFi',  v => _fichaNumTxt(v), 'sube'),
+  ].filter(Boolean);
+  return { modo: u.modo, fecha: u.date, hora: u.hora || '', items, hayPrevio: !!a };
+}
+
+// ── Deglución: el GUSS-ICU (o la evaluación formal) manda; si no hay, la
+// técnica "Evaluación de deglución" de una evolución avisa dónde buscar ──
+function fichaDeglucion(p, evos){
+  const inst = currentUser?.institucion_id;
+  const ev = (evalDeglusion || []).filter(x => x && x.patientId === p.id && !x._borrada
+      && (x.institucion_id == null || inst == null || Number(x.institucion_id) === Number(inst)))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (b.id - a.id))[0];
+  if(ev) return { tipo: 'eval', fecha: ev.fecha,
+    txt: ev.resultadoTxt || '—',
+    sub: `${ev.tipo === 'A' ? 'GUSS-ICU' : 'Eval. formal'}${ev.score != null ? ' · ' + ev.score + '/10' : ''} · ${_fichaFechaCorta(ev.fecha)}` };
+  const tag = [...evos].reverse().find(e =>
+    tecList(e).some(t => _normPrest(t) === _normPrest('Evaluación de deglución'))
+    || (e.deglusion && e.deglusion !== 'No realizada'));
+  if(tag) return { tipo: 'evo', fecha: tag.date, txt: `Evaluada el ${_fichaFechaCorta(tag.date)}`, sub: 'Ver esa evolución · sin GUSS-ICU cargado' };
+  return { tipo: 'no', txt: 'No evaluada', sub: '' };
+}
+
+// ── Movilidad: el nivel más alto alcanzado cada día ─────────
+function fichaMovilidad(evos, hoy){
+  const porDia = {};
+  evos.forEach(e => {
+    if(String(e.date) >= String(hoy)) return;          // lo de hoy no cuenta: "el día anterior"
+    tecList(e).forEach(t => {
+      const n = FICHA_MOV_ESCALA.findIndex(([tag]) => _normPrest(tag) === _normPrest(t));
+      if(n >= 0 && (porDia[e.date] === undefined || n > porDia[e.date])) porDia[e.date] = n;
+    });
+  });
+  return Object.keys(porDia).sort().reverse()
+    .map(f => ({ fecha: f, nivel: porDia[f], txt: FICHA_MOV_ESCALA[porDia[f]][1] }));
+}
+
+// ── Hitos de la internación actual ──────────────────────────
+function fichaHitos(p, evos){
+  const h = [];
+  const add = (fecha, txt, inferido) => { if(fecha) h.push({ fecha, txt, inferido: !!inferido }); };
+  if(p.inicioARM) add(p.inicioARM, 'Inicio de ARM');
+  else {
+    const primera = evos.find(e => evoEnARMinvasiva(e));
+    if(primera) add(primera.date, 'En ARM (primer registro)', true);
+  }
+  let tqtVisto = false, veVisto = false;
+  evos.forEach(e => {
+    if(e.soporteFinal?.tipo === 'ARM') add(e.date, 'IOT durante la sesión');
+    if(e.pveResult && String(e.pveResult).startsWith('Fallida')) add(e.date, 'PRE fallida');
+    if(esEvoConExtubacion(e)) add(e.date, esEvoConReintubacion(e) ? 'Extubación → reintubación' : 'Extubación');
+    if(tecList(e).some(t => _normPrest(t) === _normPrest('Asistencia TQT percutánea'))){ add(e.date, 'TQT percutánea'); tqtVisto = true; }
+    if(!tqtVisto && _fichaEsTQT(e)){ add(e.date, 'TQT (primer registro)', true); tqtVisto = true; }
+    if(!veVisto && (['TQT_O2', 'TQT_AA'].includes(e.interfazEsp || '') || esEvoTQTDejadoEspontaneo(e))){
+      add(e.date, 'Primera desconexión del ARM'); veVisto = true;
+    }
+    if(e.decDecanulado === 'Si') add(e.date, 'Decanulación');
+  });
+  const vistos = new Set();
+  return h.filter(x => { const k = x.fecha + '|' + x.txt; if(vistos.has(k)) return false; vistos.add(k); return true; })
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+}
+
+// ── Armado de la tarjeta ────────────────────────────────────
+function fichaResumenHTML(p, contexto, elId){
+  const hoy = today();
+  const evos = _fichaEvos(p);
+  const enEvo = contexto === 'evo';
+  const abierta = _fichaAbierta;
+  const sop = fichaSoporte(p, evos, hoy);
+  const set = sop.enARM ? fichaSet(evos) : null;
+  const deg = fichaDeglucion(p, evos);
+  const mov = fichaMovilidad(evos, hoy);
+  const ayer = _fichaSumarDias(hoy, -1);
+
+  // Identificación
+  const edad = edadTextoPaciente(p);
+  const edadHTML = edad !== '—' ? escapeHTML(edad)
+    : (enEvo ? '<span class="fr-falta">edad sin cargar</span>'
+             : `<button type="button" class="fr-cargar" onclick="closeModal('modalHistRapido');openEditPaciente(${p.id})">+ cargar edad</button>`);
+  const g = String(p.genero || '').trim();
+  const sexo = /^m/i.test(g) ? 'Masc.' : /^f/i.test(g) ? 'Fem.' : '';
+  const dx = [p.tipoKine ? (TIPO_KINE_TEXTO[p.tipoKine] || p.tipoKine) : '', p.diagnostico || ''].filter(Boolean).join(' · ');
+
+  // Días (en la evolución ya están los contadores propios)
+  const dHosp = p.fIHosp ? _fichaDiaN(p.fIHosp, hoy) : null;
+  const fSec = p.fISector || p.fIUTI;
+  const dSec = fSec ? _fichaDiaN(fSec, hoy) : null;
+  const dia = (rot, val, cls) => `<div class="fr-dia ${cls || ''}"><span>${rot}</span><b>${val === null ? '—' : 'día ' + val}</b></div>`;
+  const diasHTML = enEvo ? '' : `<div class="fr-dias">
+      ${dia('Internación', dHosp)}
+      ${dia(escapeHTML(SALA_LABEL[p.sala] || p.sala || 'Sector'), dSec)}
+      ${sop.enARM ? dia('ARM', sop.armDia === null ? null : (sop.armInferido ? '~' : '') + sop.armDia, 'fr-dia-arm') : ''}
+    </div>`;
+
+  // Alertas
+  const alerta = String(p.alertaImportante || '').trim();
+  const adec = adecuacionDe(p);
+  const adecInfo = adec !== 'I' ? ADECUACION_NIVELES.find(n => n.key === adec) : null;
+  const alertasHTML = (!enEvo && (alerta || adecInfo)) ? `<div class="fr-alertas${abierta ? ' fr-alertas-full' : ''}">
+      ${alerta ? `<div class="fr-alerta" title="${escapeHTML(alerta)}"><i class="ti ti-alert-triangle"></i>${escapeHTML(alerta)}</div>` : ''}
+      ${adecInfo ? `<div class="fr-adec fr-adec-${adecInfo.color}"><i class="ti ti-scale"></i>${escapeHTML(adecInfo.corto)}${abierta ? ' — ' + escapeHTML(adecInfo.titulo) : ''}</div>` : ''}
+    </div>` : '';
+
+  // Soporte + set
+  const grupoTend = sop.enARM ? 'ventilacion' : 'vitales';
+  const setHTML = set ? (abierta
+      ? `<div class="fr-set-grid">${[{ rot: 'Modo', txt: escapeHTML(set.modo) }, ...set.items].map(it =>
+          `<div><span>${it.rot}</span><b>${escapeHTML(it.txt)}</b>${it.flecha ? ` <i style="color:${it.color};font-style:normal;font-weight:800">${it.flecha}${it.prev ? ' ' + escapeHTML(it.prev) : ''}</i>` : ''}</div>`).join('')}</div>`
+      : `<div class="fr-set">${escapeHTML(set.modo)} · ${set.items.filter(it => it.k !== 'vt').map(it =>
+          `${it.k === 'vtkg' ? '' : it.rot + ' '}<b>${escapeHTML(it.txt)}${it.k === 'vtkg' ? ' ml/kg' : ''}</b>${it.flecha ? `<i style="color:${it.color};font-style:normal;font-weight:800"> ${it.flecha}</i>` : ''}`).join(' · ')}</div>`)
+    + `<div class="fr-nota">Set de la evo del ${_fichaFechaCorta(set.fecha)}${set.hora ? ' · ' + escapeHTML(set.hora) : ''}${set.hayPrevio ? ' · flechas vs. la anterior' : ''}</div>`
+    : '';
+  const soporteHTML = `<div class="fr-caja">
+      <div class="fr-sop-fila">
+        <div class="fr-sop-txt">
+          <span class="badge ${sop.cls} fr-sop-badge">${escapeHTML(sop.titulo)}</span>
+          ${sop.detalle.length ? `<span class="fr-sop-det">${sop.detalle.map(escapeHTML).join(' · ')}</span>` : ''}
+        </div>
+        <button type="button" class="fr-tend" title="Tendencias gráficas" aria-label="Ver tendencias gráficas"
+          onclick="abrirTendencias('${grupoTend}', ${p.id})"><i class="ti ti-chart-line"></i></button>
+      </div>
+      ${setHTML}
+    </div>`;
+
+  // Deglución y movilidad
+  const degBtn = deg.tipo === 'eval'
+    ? `<button type="button" class="fr-link" onclick="verHistorialDeglusion(${p.id})">Ver</button>` : '';
+  const movUlt = mov[0];
+  const movTxt = movUlt ? `${movUlt.fecha === ayer ? 'Ayer' : _fichaFechaCorta(movUlt.fecha)} · ${movUlt.txt}` : 'Sin registro';
+  const degMovHTML = `<div class="fr-dos">
+      <div class="fr-caja fr-mini ${deg.tipo === 'no' ? 'fr-gris' : ''}">
+        <span class="fr-rot">Deglución ${degBtn}</span>
+        <b>${escapeHTML(deg.txt)}</b>
+        ${deg.sub && (abierta || deg.tipo === 'eval') ? `<span class="fr-nota">${escapeHTML(deg.sub)}</span>` : ''}
+      </div>
+      <div class="fr-caja fr-mini ${movUlt ? '' : 'fr-gris'}">
+        <span class="fr-rot">Movilidad</span>
+        ${abierta && mov.length
+          ? `<div class="fr-chips">${mov.slice(0, 3).reverse().map(m => `<span>${_fichaFechaCorta(m.fecha)} · ${escapeHTML(m.txt)}</span>`).join('')}</div>`
+          : `<b>${escapeHTML(movTxt)}</b>`}
+      </div>
+    </div>`;
+
+  // Hitos (solo abierta)
+  let hitosHTML = '';
+  if(abierta){
+    const hitos = fichaHitos(p, evos).slice(-8);
+    hitosHTML = `<div class="fr-caja"><span class="fr-rot">Hitos de esta internación</span>${hitos.length
+      ? `<ol class="fr-hitos">${hitos.map(x => `<li><span>${x.inferido ? '~' : ''}${_fichaFechaCorta(x.fecha)}</span>${escapeHTML(x.txt)}</li>`).join('')}</ol>`
+      : '<div class="fr-nota">Sin hitos registrados</div>'}</div>`;
+  }
+
+  const hayInferido = sop.armInferido || sop.detalle.some(d => d.includes('~'));
+  return `<section class="ficha-res${abierta ? ' abierta' : ''}" aria-label="Ficha resumen del paciente">
+    ${alertasHTML}
+    <div class="fr-ident">
+      <div class="fr-ident-1">${edadHTML}${sexo ? ' · ' + sexo : ''}</div>
+      ${enEvo ? '' : `<div class="fr-ident-2">${escapeHTML(dx || '—')}</div>`}
+    </div>
+    ${diasHTML}
+    ${soporteHTML}
+    ${degMovHTML}
+    ${hitosHTML}
+    <div class="fr-pie">
+      ${(abierta && hayInferido) || (abierta && hitosHTML.includes('~')) ? '<span class="fr-nota">~ = deducido de las evoluciones, no cargado</span>' : '<span></span>'}
+      <button type="button" class="fr-toggle" onclick="fichaToggle('${elId}')">${abierta ? 'Ver menos <i class="ti ti-chevron-up"></i>' : 'Ver más <i class="ti ti-chevron-down"></i>'}</button>
+    </div>
+  </section>`;
+}
+
+function renderFichaResumen(elId, patientId, contexto){
+  const el = document.getElementById(elId);
+  if(!el) return;
+  const p = patients.find(x => x.id === patientId);
+  if(!p){ el.innerHTML = ''; return; }
+  _fichaUltima[elId] = { pid: patientId, contexto };
+  try {
+    el.innerHTML = fichaResumenHTML(p, contexto, elId);
+  } catch(e){
+    // La ficha es un resumen: si algo falla no puede impedir ver ni cargar evoluciones
+    console.error('Ficha resumen:', e);
+    el.innerHTML = '';
+  }
+  if(elId === 'histRapFicha') _ajustarAltoHistorial();
+}
+
+function fichaToggle(elId){
+  _fichaAbierta = !_fichaAbierta;
+  const u = _fichaUltima[elId];
+  if(u) renderFichaResumen(elId, u.pid, u.contexto);
+}
+
+// Vuelve a dibujar las fichas abiertas (por ejemplo, después de un GUSS nuevo)
+function refrescarFichasResumen(){
+  Object.entries(_fichaUltima).forEach(([elId, u]) => {
+    const el = document.getElementById(elId);
+    if(el && el.offsetParent !== null) renderFichaResumen(elId, u.pid, u.contexto);
+  });
+}
+
+// En el relojito la ficha queda fija y scrollean solo las evoluciones: el
+// listado se achica para que todo entre en la pantalla del celular.
+function _ajustarAltoHistorial(){
+  const f = document.getElementById('histRapFicha');
+  const c = document.getElementById('histRapContent');
+  if(!f || !c) return;
+  const h = f.offsetHeight || 0;
+  c.style.maxHeight = h ? `max(220px, calc(100vh - ${h + 230}px))` : '70vh';
+}
+
 async function openHistorialRapido(patientId, desdeEvolucion){
   const p = patients.find(x=>x.id===patientId);
   if(!p) return;
@@ -20163,6 +20669,7 @@ async function openHistorialRapido(patientId, desdeEvolucion){
   const btnNueva = document.getElementById('histRapBtnNueva');
   if(btnNueva) btnNueva.style.display = desdeEvolucion ? 'none' : '';
   openModal('modalHistRapido');
+  renderFichaResumen('histRapFicha', patientId, 'hist');   // v3_270 (después de abrir: mide su alto)
 }
 
 // ════════════════════════════════════════════════════════
@@ -22489,6 +22996,7 @@ function openEvolucion(patientId){
   // ── Banner evaluación de deglución ──
   renderBannerDeglusion(patientId);
   actualizarAccesoDeglusion();   // v3_211
+  renderFichaResumen('evoFichaResumen', patientId, 'evo');   // v3_270
 
   // ── Banner ALERTA IMPORTANTE (v3_111) ─────────────────────
   // v3_213: se puede editar acá mismo. Antes había que salir de la evolución,
@@ -27131,6 +27639,7 @@ async function guardarEvalDeglusion(){
 
   const eval_ = {
     id: Date.now(), patientId: degPacId,
+    institucion_id: currentUser?.institucion_id || null,   // v3_270: se sube a la nube
     fecha: today(), kine: G('degKine'), tipo: degTipo,
     resultado, resultadoTxt, score,
     // GUSS
@@ -27160,6 +27669,7 @@ async function guardarEvalDeglusion(){
   closeModal('modalDeglusion', true);
   // Actualizar banner en el modal de evolución
   renderBannerDeglusion(degPacId);
+  refrescarFichasResumen();   // v3_270
   // v3_247: ofrecer el informe en el momento. Recién evaluado es cuando hace
   // falta imprimirlo: para dejarlo en la historia clínica o adjuntarlo a la
   // derivación. Buscarlo después en el historial es un paso que no se hace.
