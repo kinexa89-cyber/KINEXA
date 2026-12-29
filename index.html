@@ -1153,6 +1153,7 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
           <input type="date" id="indHasta" onchange="renderIndicadoresAmb()" style="width:100%;margin-top:3px"></label>
         <button class="btn btn-ghost btn-sm" onclick="indPeriodo('mes')">Este mes</button>
         <button class="btn btn-ghost btn-sm" onclick="indPeriodo('anio')">Año</button>
+        <button class="btn btn-ghost btn-sm" onclick="indPeriodo('todo')">Todo</button>
       </div>
       <div id="indContenido"></div>
     </div>
@@ -1199,6 +1200,28 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
   </div>
   <div style="padding:14px 16px 40px;max-width:900px;margin:0 auto">
     <div id="haEpisodios"></div>
+  </div>
+</div>
+
+<!-- v3_273 — Tratamiento: alta y edición -->
+<div class="modal-overlay modal-alto" id="modalEpisodio">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      <div>
+        <h3><i class="ti ti-folder-plus" style="color:var(--purple-400);margin-right:6px"></i><span id="epTitulo">Nuevo tratamiento</span></h3>
+        <div class="modal-subtitle" id="epSubtitulo">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModal('modalEpisodio')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="epId">
+      <div class="form-group"><label>Especialidad *</label><select id="epEspecialidad"></select></div>
+      <div class="form-group"><label>¿Por qué consulta? *</label><textarea id="epMotivo" rows="2" placeholder="Ej: Gonalgia derecha post artroscopia"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modalEpisodio')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarEpisodio()"><i class="ti ti-device-floppy"></i>Guardar</button>
+    </div>
   </div>
 </div>
 
@@ -1249,6 +1272,7 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
             <option>Objetivos cumplidos</option>
             <option>Mejoría parcial, continúa por su cuenta</option>
             <option>Abandono del tratamiento</option>
+            <option>Inasistencias reiteradas</option>
             <option>Derivación a otro profesional</option>
             <option>Se agotaron las sesiones autorizadas</option>
             <option>Otro</option>
@@ -1386,22 +1410,38 @@ input[type=number]::-webkit-outer-spin-button{ -webkit-appearance:none; }
       </div>
       <div class="form-group"><label>Email</label><input type="email" id="paEmail"></div>
 
-      <div class="form-section-title" style="margin-top:12px"><i class="ti ti-shield-check"></i> Cobertura</div>
       <div class="form-row">
-        <div class="form-group"><label>Obra social / prepaga</label><input type="text" id="paObraSocial"></div>
-        <div class="form-group"><label>Plan</label><input type="text" id="paPlan"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>N.º de afiliado</label><input type="text" id="paAfiliado"></div>
-        <div class="form-group"><label>N.º de orden / bono</label><input type="text" id="paOrden"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Sesiones autorizadas</label><input type="number" id="paSesionesAut" min="0" placeholder="10"></div>
-        <div class="form-group"><label>Modalidad de pago</label>
-          <select id="paPago"><option value="">—</option><option>Obra social</option><option>Particular</option><option>Obra social + coseguro</option></select>
+        <div class="form-group"><label>Ocupación</label><input type="text" id="paOcupacion"></div>
+        <div class="form-group"><label>Movilidad</label><input type="text" id="paMovilidad" list="paMovilidadOpc" placeholder="Elegí o escribí">
+          <datalist id="paMovilidadOpc"><option value="Independiente"><option value="Con bastón"><option value="Con muletas"><option value="Con andador"><option value="Silla de ruedas"><option value="Con asistencia de otra persona"></datalist>
         </div>
       </div>
-      <div class="form-group"><label>Coseguro / valor por sesión</label><input type="text" id="paCoseguro" placeholder="$"></div>
+
+      <!-- v3_273: la cobertura queda en dos datos. Plan, afiliado, orden, sesiones
+           autorizadas y pago ya no se piden; lo cargado antes sigue en la base. -->
+      <div class="form-section-title" style="margin-top:12px"><i class="ti ti-shield-check"></i> Cobertura</div>
+      <div class="form-row">
+        <div class="form-group"><label>¿Tiene obra social?</label>
+          <select id="paTieneOS" onchange="pintarCondicionalesAmb()"><option value="">—</option><option>Sí</option><option>No</option></select>
+        </div>
+        <div class="form-group" id="paObraSocialBox" style="display:none"><label>¿Cuál es?</label><input type="text" id="paObraSocial"></div>
+      </div>
+
+      <div class="form-section-title" style="margin-top:12px"><i class="ti ti-clipboard-heart"></i> Antecedentes</div>
+      <div class="form-row">
+        <div class="form-group"><label id="paInternacionLbl">Internación en la institución</label>
+          <select id="paInternacion" onchange="pintarCondicionalesAmb()"><option value="">—</option><option>Sí</option><option>No</option></select>
+        </div>
+        <div class="form-group" id="paInternacionDetBox" style="display:none"><label>Aclaración</label><input type="text" id="paInternacionDet" placeholder="Motivo, sector, fecha…"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Cirugía reciente</label>
+          <select id="paCxReciente" onchange="pintarCondicionalesAmb()"><option value="">—</option><option>Sí</option><option>No</option></select>
+        </div>
+        <div class="form-group" id="paCxRecienteDetBox" style="display:none"><label>Detalle de la cirugía</label><input type="text" id="paCxRecienteDet" placeholder="Cuál y cuándo"></div>
+      </div>
+      <div class="form-group"><label>Antecedentes clínicos</label><textarea id="paAntClinicos" rows="2"></textarea></div>
+      <div class="form-group"><label>Antecedentes quirúrgicos</label><textarea id="paAntQuirurgicos" rows="2"></textarea></div>
 
       <div class="form-section-title" style="margin-top:12px"><i class="ti ti-stethoscope"></i> Derivación</div>
       <div class="form-group"><label>Médico derivante</label><input type="text" id="paDerivante"></div>
@@ -7583,7 +7623,7 @@ const LS = {
 const KX_URL = 'https://maelwlpswshjqglkuxon.supabase.co';
 const KX_KEY = 'sb_publishable_TTpUzACOs4HKIijl2Cotkg_folBERd1';
 const KX_HEADERS = { 'apikey':KX_KEY, 'Content-Type':'application/json' };
-const APP_VERSION = 'v3_272';
+const APP_VERSION = 'v3_273';
 
 // v3_178: el tag "¿Hiciste modificaciones en el setting ventilatorio?" es un
 // disparador de formulario, NO una prestación. Se excluye al guardar y también
@@ -9967,16 +10007,11 @@ function renderPacientesAmb(){
   cont.innerHTML = lista.map(p => {
     const edad = p.fechaNac ? (edadDesdeFechaNac(p.fechaNac)?.texto || '') : '';
     const chips = [];
-    if(p.obraSocial) chips.push(`<span class="tag" style="cursor:default">${_esc(p.obraSocial)}</span>`);
-    // v3_232: cómo viene la orden. Se muestran las ausencias aparte porque no
-    // descuentan: si no, no se entiende por qué la orden dura más de lo previsto.
-    const r = resumenSesiones(p);
-    if(r.autorizadas){
-      const pocas = r.restantes <= 2;
-      chips.push(`<span class="tag" style="cursor:default;${pocas?'background:var(--amber-50);border-color:var(--amber-100);color:var(--amber-800);font-weight:700':''}">${r.realizadas}/${r.autorizadas} sesiones${pocas?` · quedan ${r.restantes}`:''}</span>`);
-    } else if(r.realizadas){
-      chips.push(`<span class="tag" style="cursor:default">${r.realizadas} sesion${r.realizadas===1?'':'es'}</span>`);
-    }
+    if(obraSocialAmb(p)) chips.push(`<span class="tag" style="cursor:default">${_esc(obraSocialAmb(p))}</span>`);
+    const epAct = episodioActivo(p.id);
+    if(epAct) chips.push(`<span class="tag" style="cursor:default;background:var(--purple-50);color:var(--purple-400)">${_esc(especialidadDe(epAct))}</span>`);
+    const r = sesionesDePaciente(p.id);
+    if(r.realizadas) chips.push(`<span class="tag" style="cursor:default">${r.realizadas} ${r.realizadas===1?'sesión':'sesiones'}</span>`);
     if(r.ausencias) chips.push(`<span class="tag" style="cursor:default">${r.ausencias} ausencia${r.ausencias===1?'':'s'}</span>`);
     if(p.internacionId) chips.push(`<span class="tag" style="cursor:default;background:var(--teal-50);border-color:var(--teal-400);color:var(--teal-800)"><i class="ti ti-link"></i> Estuvo internado</span>`);
     return `<div style="background:#fff;border:1px solid var(--border);border-radius:11px;padding:12px 14px;margin-bottom:9px">
@@ -10020,12 +10055,38 @@ function irAAgendaDe(pacId){
 }
 
 // ── Ficha ────────────────────────────────────────────────────────
-const _CAMPOS_AMB = ['apellido','nombre','dni','fechaNac','sexo','celular','email','obraSocial','plan',
-  'afiliado','orden','sesionesAut','pago','coseguro','derivante','diagnostico','motivo','obs'];
+// v3_273: los campos de cobertura que se sacaron (plan, afiliado, orden,
+// sesionesAut, pago, coseguro) NO van en esta lista a propósito: si estuvieran,
+// al editar una ficha vieja se guardarían vacíos y se perdería el dato.
+const _CAMPOS_AMB = ['apellido','nombre','dni','fechaNac','sexo','celular','email','ocupacion','movilidad',
+  'tieneOS','obraSocial','internacionPrevia','internacionDet','cxReciente','cxRecienteDet',
+  'antClinicos','antQuirurgicos','derivante','diagnostico','motivo','obs'];
 const _ID_AMB = { apellido:'paApellido', nombre:'paNombre', dni:'paDni', fechaNac:'paFechaNac', sexo:'paSexo',
-  celular:'paCelular', email:'paEmail', obraSocial:'paObraSocial', plan:'paPlan', afiliado:'paAfiliado',
-  orden:'paOrden', sesionesAut:'paSesionesAut', pago:'paPago', coseguro:'paCoseguro', derivante:'paDerivante',
+  celular:'paCelular', email:'paEmail', ocupacion:'paOcupacion', movilidad:'paMovilidad',
+  tieneOS:'paTieneOS', obraSocial:'paObraSocial', internacionPrevia:'paInternacion', internacionDet:'paInternacionDet',
+  cxReciente:'paCxReciente', cxRecienteDet:'paCxRecienteDet', antClinicos:'paAntClinicos',
+  antQuirurgicos:'paAntQuirurgicos', derivante:'paDerivante',
   diagnostico:'paDiagnostico', motivo:'paMotivo', obs:'paObs' };
+
+// ── v3_273: cobertura ────────────────────────────────────────────
+// Las fichas anteriores solo tienen el texto libre de obra social, y ahí hay
+// cosas como "PARTICULAR" o "NO POSEE" que en realidad significan que no tiene.
+function tieneOSAmb(p){
+  if(!p) return '';
+  if(p.tieneOS) return p.tieneOS;
+  const os = String(p.obraSocial || '').trim();
+  if(!os) return '';
+  return /^(particular|no|no posee|no tiene|ninguna|sin (obra social|cobertura)|-+)$/i.test(os) ? 'No' : 'Sí';
+}
+function obraSocialAmb(p){ return tieneOSAmb(p) === 'Sí' ? String(p.obraSocial || '').trim() : ''; }
+
+// Los detalles se muestran solo cuando la respuesta es Sí
+function pintarCondicionalesAmb(){
+  [['paTieneOS','paObraSocialBox'],['paInternacion','paInternacionDetBox'],['paCxReciente','paCxRecienteDetBox']]
+    .forEach(([sel, box]) => {
+      document.getElementById(box).style.display = document.getElementById(sel).value === 'Sí' ? '' : 'none';
+    });
+}
 
 function abrirFichaAmb(id){
   const p = id ? PAC_AMB.find(x => x.id === id) : null;
@@ -10035,6 +10096,11 @@ function abrirFichaAmb(id){
     const el = document.getElementById(_ID_AMB[k]);
     if(el) el.value = p && p[k] != null ? p[k] : '';
   });
+  document.getElementById('paTieneOS').value = tieneOSAmb(p);
+  document.getElementById('paObraSocial').value = obraSocialAmb(p);
+  document.getElementById('paInternacionLbl').textContent =
+    /cuenca alta/i.test(instNombreActual() || '') ? 'Internación en HCANK' : 'Internación en la institución';
+  pintarCondicionalesAmb();
   const box = document.getElementById('paVinculoBox');
   const txt = document.getElementById('paVinculoTxt');
   const vinc = p && p.internacionId ? patients.find(x => String(x.id) === String(p.internacionId)) : null;
@@ -10068,6 +10134,10 @@ async function guardarPacienteAmb(){
     actualizadoPor: currentUser?.name || '',
   });
   _CAMPOS_AMB.forEach(k => { p[k] = g(k); });
+  // Un detalle que quedó escrito pero con la respuesta en No, no se guarda
+  if(p.tieneOS !== 'Sí') p.obraSocial = '';
+  if(p.internacionPrevia !== 'Sí') p.internacionDet = '';
+  if(p.cxReciente !== 'Sí') p.cxRecienteDet = '';
   if(!previo){ p.creado = new Date().toISOString(); p.creadoPor = currentUser?.name || ''; }
 
   // Puente con internación: si el DNI coincide con una ficha de internados, se
@@ -10104,7 +10174,12 @@ async function guardarPacienteAmb(){
 function indPeriodo(cual){
   const hoy = new Date();
   const p = n => String(n).padStart(2,'0');
-  const desde = cual === 'anio' ? `${hoy.getFullYear()}-01-01`
+  // 'todo': desde el primer registro que haya en este consultorio
+  const primera = () => [...EPISODIOS.map(e => [e.sector, e.fechaInicio]), ...TURNOS.map(t => [t.sector, t.fecha]),
+      ...EVALS_AMB.map(e => [e.sector, e.fecha]), ...EVOS_AMB.map(e => [e.sector, e.fecha])]
+    .filter(([s, f]) => f && String(s || '') === String(currentSector || '')).map(x => x[1]).sort()[0];
+  const desde = cual === 'todo' ? [primera() || today(), today()].sort()[0]
+              : cual === 'anio' ? `${hoy.getFullYear()}-01-01`
                                 : `${hoy.getFullYear()}-${p(hoy.getMonth()+1)}-01`;
   document.getElementById('indDesde').value = desde;
   document.getElementById('indHasta').value = today();
@@ -10113,11 +10188,20 @@ function indPeriodo(cual){
 
 function _pct(a, b){ return b ? Math.round((a / b) * 1000) / 10 : 0; }
 
-function calcularIndicadoresAmb(desde, hasta){
+// v3_273: especialidad elegida en la pantalla ('' = todas)
+let IND_ESP = '';
+function indEspecialidad(esp){ IND_ESP = IND_ESP === esp ? '' : esp; renderIndicadoresAmb(); }
+
+// Un tratamiento cuenta en el período si tuvo actividad: se abrió, se cerró, o
+// tuvo una sesión o una evaluación. "Pacientes" son las personas de esos
+// tratamientos, así los dos números siempre hablan de lo mismo.
+function calcularIndicadoresAmb(desde, hasta, esp){
   const delSector = x => String(x.sector || '') === String(currentSector || '');
   const enRango = f => f && f >= desde && f <= hasta;
+  const epPorId = new Map(EPISODIOS.map(e => [String(e.id), e]));
+  const deEsp = epId => !esp || especialidadDe(epPorId.get(String(epId))) === esp;
 
-  const turnos = TURNOS.filter(t => delSector(t) && enRango(t.fecha));
+  const turnos = TURNOS.filter(t => delSector(t) && enRango(t.fecha) && deEsp(episodioDeTurno(t)));
   const asistidos = turnos.filter(t => t.estado === 'presente');
   const ausentes  = turnos.filter(t => t.estado === 'ausente');
   const cancel    = turnos.filter(t => ['cancelado','reprogramado'].includes(t.estado));
@@ -10125,10 +10209,14 @@ function calcularIndicadoresAmb(desde, hasta){
   // aviso no es lo mismo que no aparecer, y mezclarlos tapa el problema real.
   const llegaron = asistidos.length + ausentes.length;
 
-  const pacsAtendidos = new Set(asistidos.map(t => String(t.pacienteId)));
-  const eps = EPISODIOS.filter(delSector);
+  const sesiones = listaSesionesAmb().filter(s => delSector(s) && enRango(s.fecha) && deEsp(s.episodioId));
+  const evals = EVALS_AMB.filter(e => delSector(e) && enRango(e.fecha) && deEsp(e.episodioId));
+  const eps = EPISODIOS.filter(e => delSector(e) && deEsp(e.id));
   const abiertos = eps.filter(e => enRango(e.fechaInicio));
   const altas = eps.filter(e => e.estado === 'alta' && enRango(e.fechaAlta));
+  const conActividad = new Set([...sesiones, ...evals].map(x => String(x.episodioId)));
+  const tratamientos = eps.filter(e => enRango(e.fechaInicio) || (e.estado === 'alta' && enRango(e.fechaAlta)) || conActividad.has(String(e.id)));
+  const pacsAtendidos = new Set([...tratamientos, ...sesiones].map(x => String(x.pacienteId)));
 
   // Duración y sesiones de los tratamientos cerrados en el período
   const durs = altas.map(e => daysBetween(e.fechaInicio, e.fechaAlta)).filter(d => d != null && d >= 0);
@@ -10136,7 +10224,7 @@ function calcularIndicadoresAmb(desde, hasta){
   const prom = arr => arr.length ? Math.round((arr.reduce((a,b)=>a+b,0) / arr.length) * 10) / 10 : 0;
 
   // Técnicas efectivamente aplicadas
-  const evos = EVOS_AMB.filter(e => delSector(e) && enRango(e.fecha));
+  const evos = EVOS_AMB.filter(e => delSector(e) && enRango(e.fecha) && deEsp(e.episodioId));
   const conteoTec = {};
   const conteoMod = {};
   evos.forEach(e => MODULOS_KINE.forEach(m => {
@@ -10150,12 +10238,12 @@ function calcularIndicadoresAmb(desde, hasta){
   const deltaDolor = prom(conDolor.map(e => Number(e.dolorPre) - Number(e.dolorPost)));
 
   const porKine = {};
-  asistidos.forEach(t => { const k = t.kineNombre || '—'; porKine[k] = (porKine[k] || 0) + 1; });
+  sesiones.forEach(s => { const k = s.kine || '—'; porKine[k] = (porKine[k] || 0) + 1; });
 
   const porOS = {};
   [...pacsAtendidos].forEach(id => {
     const p = PAC_AMB.find(x => x.id === id);
-    const os = (p && p.obraSocial) ? p.obraSocial : 'Sin cargar';
+    const os = obraSocialAmb(p) || (tieneOSAmb(p) === 'No' ? 'Sin obra social' : 'Sin cargar');
     porOS[os] = (porOS[os] || 0) + 1;
   });
 
@@ -10166,7 +10254,8 @@ function calcularIndicadoresAmb(desde, hasta){
     turnos: turnos.length, asistidos: asistidos.length, ausentes: ausentes.length,
     cancelados: cancel.length, llegaron,
     ausentismo: _pct(ausentes.length, llegaron),
-    pacientes: pacsAtendidos.size,
+    pacientes: pacsAtendidos.size, tratamientos: tratamientos.length, sesiones: sesiones.length,
+    enCurso: eps.filter(e => e.estado === 'activo').length,
     abiertos: abiertos.length, altas: altas.length,
     duracionProm: prom(durs), sesionesProm: prom(sesionesPorAlta),
     sesionesRegistradas: evos.length,
@@ -10185,7 +10274,25 @@ function renderIndicadoresAmb(){
     cont.innerHTML = `<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px">La fecha de inicio es posterior a la de fin.</div>`;
     return;
   }
-  const d = calcularIndicadoresAmb(desde, hasta);
+  const d = calcularIndicadoresAmb(desde, hasta, IND_ESP);
+
+  // Desglose por especialidad: siempre completo, aunque haya una elegida.
+  // "Sin especialidad" aparece solo si queda algún tratamiento sin completar.
+  const total = calcularIndicadoresAmb(desde, hasta, '');
+  const filas = [...ESPECIALIDADES_AMB, SIN_ESPECIALIDAD]
+    .map(e => ({ e, d: calcularIndicadoresAmb(desde, hasta, e) }))
+    .filter(f => f.e !== SIN_ESPECIALIDAD || f.d.tratamientos || f.d.sesiones);
+  const celda = v => `<td style="padding:9px 4px;text-align:center;font-weight:700">${v}</td>`;
+  const fila = (rot, x, clave, extra) => `<tr onclick="indEspecialidad('${clave}')" style="cursor:pointer;border-top:1px solid var(--border);${extra || ''}">
+      <td style="padding:9px 4px 9px 10px">${rot}</td>${celda(x.pacientes)}${celda(x.tratamientos)}${celda(x.sesiones)}${celda(x.altas)}</tr>`;
+  const cab = t => `<th style="padding:8px 4px;font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text-muted)">${t}</th>`;
+  const tablaEsp = `<div style="background:#fff;border:1px solid var(--border);border-radius:11px;overflow:hidden;margin-bottom:6px">
+      <table id="indTablaEsp" style="width:100%;border-collapse:collapse;font-size:12.5px">
+        <tr><th style="padding:8px 4px 8px 10px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;color:var(--text-muted)">Especialidad</th>${cab('Pac.')}${cab('Trat.')}${cab('Ses.')}${cab('Altas')}</tr>
+        ${filas.map(f => fila(_esc(f.e), f.d, f.e, IND_ESP === f.e ? 'background:var(--purple-50);color:var(--purple-400)' : '')).join('')}
+        ${fila('<strong>Total</strong>', total, '', 'background:var(--bg)')}
+      </table></div>
+    <div style="font-size:11px;color:var(--text-light);margin-bottom:14px">Tocá una especialidad para ver solo sus números. Un paciente con tratamientos en dos especialidades figura en las dos, pero el total lo cuenta una vez.</div>`;
 
   const tarjeta = (valor, rotulo, color, detalle) => `
     <div style="background:#fff;border:1px solid var(--border);border-radius:11px;padding:12px;text-align:center">
@@ -10212,22 +10319,33 @@ function renderIndicadoresAmb(){
 
   const ausenColor = d.ausentismo >= 20 ? 'var(--amber-800)' : 'var(--teal-800)';
 
+  const grilla = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px;margin-bottom:14px';
   cont.innerHTML =
-    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px;margin-bottom:14px">
-      ${tarjeta(d.turnos, 'Turnos')}
-      ${tarjeta(d.asistidos, 'Sesiones', 'var(--teal-800)')}
-      ${tarjeta(d.ausentes, 'Ausentes', 'var(--amber-800)')}
-      ${tarjeta(d.ausentismo + '%', 'Ausentismo', ausenColor, `sobre ${d.llegaron} turno${d.llegaron===1?'':'s'}`)}
+    `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+      <div style="font-size:13px;font-weight:800">${IND_ESP ? _esc(IND_ESP) : 'Todas las especialidades'}</div>
+      ${IND_ESP ? `<button class="btn btn-ghost btn-sm" onclick="indEspecialidad('')"><i class="ti ti-x"></i>Ver todas</button>` : ''}
+    </div>
+    <div style="${grilla}">
       ${tarjeta(d.pacientes, 'Pacientes')}
-      ${tarjeta(d.cancelados, 'Cancelados', 'var(--text-muted)', 'o reprogramados')}
+      ${tarjeta(d.tratamientos, 'Tratamientos', 'var(--purple-400)', `${d.abiertos} nuevo${d.abiertos===1?'':'s'}`)}
+      ${tarjeta(d.sesiones, 'Sesiones', 'var(--teal-800)')}
+      ${tarjeta(d.altas, 'Altas', 'var(--teal-800)')}
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px;margin-bottom:14px">
-      ${tarjeta(d.abiertos, 'Tratamientos abiertos')}
-      ${tarjeta(d.altas, 'Altas kinésicas', 'var(--teal-800)')}
+    ${tablaEsp}
+
+    <div style="${grilla}">
+      ${tarjeta(d.enCurso, 'En curso', 'var(--purple-400)', 'a hoy')}
       ${tarjeta(d.sesionesProm || '—', 'Sesiones por alta', 'var(--purple-400)', 'promedio')}
       ${tarjeta(d.duracionProm ? d.duracionProm + ' d' : '—', 'Duración del tratamiento', 'var(--purple-400)', 'promedio')}
     </div>
+
+    ${d.turnos ? `<div style="${grilla}">
+      ${tarjeta(d.turnos, 'Turnos', 'var(--purple-400)', 'de la agenda')}
+      ${tarjeta(d.ausentes, 'Ausentes', 'var(--amber-800)')}
+      ${tarjeta(d.ausentismo + '%', 'Ausentismo', ausenColor, `sobre ${d.llegaron} turno${d.llegaron===1?'':'s'}`)}
+      ${tarjeta(d.cancelados, 'Cancelados', 'var(--text-muted)', 'o reprogramados')}
+    </div>` : ''}
 
     ${d.conDolor ? `<div style="background:var(--teal-50);border:1px solid var(--teal-100);border-radius:11px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:var(--teal-800)">
       <i class="ti ti-trending-down"></i> El dolor baja <strong>${d.deltaDolor} puntos</strong> de EVA en promedio dentro de la sesión
@@ -10240,7 +10358,7 @@ function renderIndicadoresAmb(){
     ${ranking(d.porOS, 'Pacientes por cobertura')}
     ${ranking(d.porFranja, 'Franjas horarias más usadas')}
 
-    ${!d.turnos && !d.sesionesRegistradas ? `<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px">No hay actividad registrada en este período.</div>` : ''}`;
+    ${!d.turnos && !d.tratamientos && !d.sesiones ? `<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px">No hay actividad registrada en este período.</div>` : ''}`;
 }
 
 // ════════════════════════════════════════════════════════
@@ -10251,7 +10369,7 @@ function renderIndicadoresAmb(){
 // y no por la ficha administrativa.
 let _altaBlob = null, _altaNombre = '';
 
-async function informeAltaPDF(epId){
+async function informeAltaPDF(epId, compartir){
   const ep = EPISODIOS.find(x => x.id === epId);
   if(!ep) return;
   const pac = PAC_AMB.find(p => p.id === ep.pacienteId);
@@ -10311,9 +10429,10 @@ async function informeAltaPDF(epId){
   doc.text(`DNI ${pac.dni || '—'}${edad ? ' · ' + edad : ''}`, W - M - 3, y + 1.5, { align:'right' });
   y += 11;
 
-  dato('Obra social', [pac.obraSocial, pac.plan, pac.afiliado].filter(Boolean).join(' · '));
+  dato('Obra social', obraSocialAmb(pac));
   dato('Médico derivante', pac.derivante || ep.derivante);
   dato('Diagnóstico médico', pac.diagnostico || ep.diagnostico);
+  dato('Especialidad', ep.especialidad);
   dato('Motivo de tratamiento', ep.motivo);
 
   // ── Tratamiento ──
@@ -10322,7 +10441,7 @@ async function informeAltaPDF(epId){
   titulo('Tratamiento realizado');
   dato('Período', `${fmtDate(ep.fechaInicio)} — ${ep.fechaAlta ? fmtDate(ep.fechaAlta) : 'en curso'}`
     + (dias != null ? ` (${dias} días)` : ''));
-  dato('Sesiones realizadas', `${s.realizadas}${ep.sesionesAut ? ' de ' + ep.sesionesAut + ' autorizadas' : ''}`
+  dato('Sesiones realizadas', `${s.realizadas}`
     + (s.ausencias ? ` · ${s.ausencias} inasistencia${s.ausencias===1?'':'s'}` : ''));
 
   // Técnicas efectivamente aplicadas, ordenadas por frecuencia
@@ -10391,9 +10510,9 @@ async function informeAltaPDF(epId){
   _altaNombre = `${esAlta ? 'Alta' : 'Informe'} kinesico - ${pac.apellido} ${pac.nombre}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
   _altaBlob = doc.output('blob');
 
-  // Compartir si el dispositivo lo permite; si no, descarga directa
+  // v3_273: descarga por defecto; compartir es un botón aparte
   const archivo = new File([_altaBlob], _altaNombre, { type:'application/pdf' });
-  if(navigator.canShare && navigator.canShare({ files:[archivo] })){
+  if(compartir && navigator.canShare && navigator.canShare({ files:[archivo] })){
     try { await navigator.share({ files:[archivo], title:_altaNombre }); return; }
     catch(e){ if(e.name === 'AbortError') return; }
   }
@@ -10435,9 +10554,6 @@ const MODULOS_KINE = [
   { k:'postural', label:'Rehabilitación postural', icono:'ti-yoga', items:[
     'RPG','Higiene postural','Control motor','Reeducación respiratoria','Corrección de curvas',
     'Trabajo de cadenas musculares'] },
-  { k:'suelo', label:'Suelo pélvico', icono:'ti-circle-dotted', items:[
-    'Biofeedback','Electroestimulación endocavitaria','Ejercicios de Kegel','Gimnasia hipopresiva',
-    'Entrenamiento vesical','Técnicas manuales internas','Reeducación del patrón defecatorio'] },
   { k:'respiratorio', label:'Respiratorio', icono:'ti-lungs', items:[
     'Ejercicios respiratorios','Incentivador inspiratorio','Entrenamiento muscular inspiratorio',
     'Técnicas de higiene bronquial','Reeducación diafragmática'] },
@@ -10463,18 +10579,38 @@ function episodioActivo(pacId){
   return episodiosDe(pacId).find(e => e.estado === 'activo') || null;
 }
 
-// Sesiones de un episodio. Los turnos viejos (sin episodio) cuentan para el activo.
+// ── v3_273: qué cuenta como sesión ───────────────────────────────
+// Cuenta la SESIÓN KINÉSICA registrada. Antes contaba solo el turno marcado
+// "Asistió", y en los hospitales que dan los turnos por otro sistema el total
+// daba siempre cero. El turno con asistencia se suma solo si ese paciente no
+// tiene una sesión registrada ese mismo día, para no contarla dos veces.
+// Los turnos viejos (sin episodio) cuentan para el tratamiento activo.
+function listaSesionesAmb(pacId){
+  const mio = x => pacId == null || String(x.pacienteId) === String(pacId);
+  const evos = EVOS_AMB.filter(mio);
+  const conSesion = new Set(evos.map(e => e.pacienteId + '|' + e.fecha));
+  return evos.map(e => ({ pacienteId:e.pacienteId, episodioId:e.episodioId || '', sector:e.sector, fecha:e.fecha, kine:e.kine || '' }))
+    .concat(TURNOS.filter(t => mio(t) && t.estado === 'presente' && !conSesion.has(t.pacienteId + '|' + t.fecha))
+      .map(t => ({ pacienteId:t.pacienteId, episodioId:episodioDeTurno(t), sector:t.sector, fecha:t.fecha, kine:t.kineNombre || '' })));
+}
+function episodioDeTurno(t){ return t.episodioId || (episodioActivo(t.pacienteId)?.id || ''); }
+
 function sesionesDeEpisodio(ep){
   if(!ep) return { realizadas:0, ausencias:0, programados:0 };
-  const activo = episodioActivo(ep.pacienteId);
-  const del = TURNOS.filter(t => String(t.pacienteId) === String(ep.pacienteId) &&
-    (String(t.episodioId||'') === String(ep.id) || (!t.episodioId && activo && activo.id === ep.id)));
+  const del = TURNOS.filter(t => String(t.pacienteId) === String(ep.pacienteId) && String(episodioDeTurno(t)) === String(ep.id));
   return {
-    realizadas: del.filter(t => t.estado === 'presente').length,
+    realizadas: listaSesionesAmb(ep.pacienteId).filter(s => String(s.episodioId) === String(ep.id)).length,
     ausencias:  del.filter(t => t.estado === 'ausente').length,
     programados: del.filter(t => t.estado === 'programado').length,
   };
 }
+
+// ── v3_273: especialidad del tratamiento ─────────────────────────
+// Va en el tratamiento y no en el paciente: la misma persona puede venir por
+// una rodilla y el año que viene por una EPOC.
+const ESPECIALIDADES_AMB = ['Traumato','Neurológica','Cardiorrespiratoria','Pediátrica'];
+const SIN_ESPECIALIDAD = 'Sin especialidad';
+function especialidadDe(ep){ return (ep && ep.especialidad) || SIN_ESPECIALIDAD; }
 
 // ── Pantalla de historia ─────────────────────────────────────────
 async function abrirHistoriaAmb(pacId){
@@ -10484,7 +10620,7 @@ async function abrirHistoriaAmb(pacId){
   const edad = p.fechaNac ? (edadDesdeFechaNac(p.fechaNac)?.texto || '') : '';
   document.getElementById('haNombre').textContent = `${p.apellido}, ${p.nombre}`;
   document.getElementById('haDatos').textContent =
-    `DNI ${p.dni || '—'}${edad ? ' · ' + edad : ''}${p.obraSocial ? ' · ' + p.obraSocial : ''}`;
+    `DNI ${p.dni || '—'}${edad ? ' · ' + edad : ''}${obraSocialAmb(p) ? ' · ' + obraSocialAmb(p) : ''}`;
   document.getElementById('historiaAmbScreen').style.display = 'block';
   document.getElementById('haEpisodios').innerHTML =
     '<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:13px">Cargando historia…</div>';
@@ -10504,7 +10640,7 @@ function renderHistoriaAmb(){
   const hayActivo = eps.some(e => e.estado === 'activo');
 
   const cabecera = `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="btn btn-primary btn-sm" onclick="nuevoEpisodio()" ${hayActivo?'disabled title="Ya hay un tratamiento en curso: dale el alta antes de abrir otro"':''}>
+      <button class="btn btn-primary btn-sm" onclick="abrirEpisodio()" ${hayActivo?'disabled title="Ya hay un tratamiento en curso: dale el alta antes de abrir otro"':''}>
         <i class="ti ti-plus"></i>Nuevo tratamiento</button>
     </div>`;
 
@@ -10522,7 +10658,6 @@ function renderHistoriaAmb(){
     const evos = EVOS_AMB.filter(e => String(e.episodioId) === String(ep.id))
       .sort((a,b)=> String(b.fecha||'').localeCompare(String(a.fecha||'')));
     const activo = ep.estado === 'activo';
-    const aut = Number(ep.sesionesAut) || 0;
     const tieneInicial = evals.some(e => e.clase === 'inicial');
 
     return `<div style="background:#fff;border:1px solid ${activo?'var(--purple-400)':'var(--border)'};border-radius:12px;padding:14px;margin-bottom:14px">
@@ -10540,9 +10675,11 @@ function renderHistoriaAmb(){
       </div>
 
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">
-        <span class="tag" style="cursor:default">${s.realizadas}${aut ? '/' + aut : ''} sesiones</span>
+        <span class="tag" title="Editar tratamiento" onclick="abrirEpisodio('${ep.id}')" style="${ep.especialidad
+          ? 'background:var(--purple-50);color:var(--purple-400);font-weight:700' : 'background:var(--amber-50);border-color:var(--amber-100);color:var(--amber-800);font-weight:700'}">
+          ${_esc(ep.especialidad || 'Falta la especialidad')} <i class="ti ti-pencil"></i></span>
+        <span class="tag" style="cursor:default">${s.realizadas} ${s.realizadas===1?'sesión':'sesiones'}</span>
         ${s.ausencias ? `<span class="tag" style="cursor:default">${s.ausencias} ausencia${s.ausencias===1?'':'s'}</span>` : ''}
-        ${aut && activo && (aut - s.realizadas) <= 2 ? `<span class="tag" style="cursor:default;background:var(--amber-50);border-color:var(--amber-100);color:var(--amber-800);font-weight:700">Quedan ${Math.max(0, aut - s.realizadas)}</span>` : ''}
       </div>
 
       ${activo ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
@@ -10554,7 +10691,9 @@ function renderHistoriaAmb(){
 
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
         <button class="btn btn-ghost btn-sm" onclick="informeAltaPDF('${ep.id}')">
-          <i class="ti ti-file-text"></i>${activo ? 'Informe de evolución' : 'Informe de alta'}</button>
+          <i class="ti ti-download"></i>Descargar ${activo ? 'informe de evolución' : 'informe de alta'}</button>
+        ${navigator.canShare ? `<button class="btn btn-ghost btn-sm" onclick="informeAltaPDF('${ep.id}', true)">
+          <i class="ti ti-share"></i>Compartir</button>` : ''}
       </div>
 
       ${evals.length ? `<div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--text-muted);margin:10px 0 6px">Evaluaciones</div>`
@@ -10580,21 +10719,39 @@ function renderHistoriaAmb(){
 }
 
 // ── Episodios ────────────────────────────────────────────────────
-async function nuevoEpisodio(){
+// v3_273: formulario propio en lugar del prompt, porque la especialidad es
+// obligatoria. El mismo formulario edita un tratamiento ya abierto: hace falta
+// para completar la especialidad de los que son anteriores a esta versión.
+function abrirEpisodio(epId){
   if(!HA_PAC) return;
-  const motivo = prompt('¿Por qué consulta?\n\n(Ej: Gonalgia derecha post artroscopia)', HA_PAC.motivo || '');
-  if(motivo === null) return;
-  if(!motivo.trim()){ showToast('Poné un motivo para el tratamiento','error'); return; }
-  const ep = {
+  const ep = epId ? EPISODIOS.find(x => x.id === epId) : null;
+  document.getElementById('epId').value = ep ? ep.id : '';
+  document.getElementById('epTitulo').textContent = ep ? 'Editar tratamiento' : 'Nuevo tratamiento';
+  document.getElementById('epSubtitulo').textContent = `${HA_PAC.apellido}, ${HA_PAC.nombre}`;
+  document.getElementById('epEspecialidad').innerHTML = '<option value="">Elegí la especialidad…</option>'
+    + ESPECIALIDADES_AMB.map(x => `<option>${_esc(x)}</option>`).join('');
+  document.getElementById('epEspecialidad').value = ep ? (ep.especialidad || '') : '';
+  document.getElementById('epMotivo').value = ep ? (ep.motivo || '') : (HA_PAC.motivo || '');
+  openModal('modalEpisodio');
+}
+
+let _guardandoEp = false;
+async function guardarEpisodio(){
+  if(!HA_PAC || _guardandoEp) return;
+  const especialidad = document.getElementById('epEspecialidad').value;
+  const motivo = document.getElementById('epMotivo').value.trim();
+  if(!especialidad){ showToast('Elegí la especialidad: es obligatoria','error'); return; }
+  if(!motivo){ showToast('Poné un motivo para el tratamiento','error'); return; }
+  const id = document.getElementById('epId').value;
+  const previo = id ? EPISODIOS.find(x => x.id === id) : null;
+  const ep = previo ? Object.assign({}, previo, { especialidad, motivo, actualizado: new Date().toISOString() }) : {
     id: _idAmbGen('ep'),
     pacienteId: HA_PAC.id,
     sector: currentSector || '',
     institucion_id: currentUser?.institucion_id || null,
-    motivo: motivo.trim(),
+    especialidad, motivo,
     diagnostico: HA_PAC.diagnostico || '',
     derivante: HA_PAC.derivante || '',
-    orden: HA_PAC.orden || '',
-    sesionesAut: HA_PAC.sesionesAut || '',
     fechaInicio: today(),
     fechaAlta: '',
     estado: 'activo',
@@ -10602,13 +10759,17 @@ async function nuevoEpisodio(){
     creado: new Date().toISOString(),
     creadoPor: currentUser?.name || '',
   };
+  _guardandoEp = true;
   try {
     await rpc('kinexa_registro_guardar', { p_token: TOKEN, p_tipo: 'episodio_amb', p_id: ep.id, p_data: ep });
-    EPISODIOS.push(ep);
+    const i = EPISODIOS.findIndex(x => x.id === ep.id);
+    if(i >= 0) EPISODIOS[i] = ep; else EPISODIOS.push(ep);
+    closeModal('modalEpisodio', true);
     renderHistoriaAmb();
-    showToast('Tratamiento abierto ✓ · cargale la evaluación inicial','success');
-    addLog('episodio', `Abrió tratamiento de ${HA_PAC.apellido}, ${HA_PAC.nombre}: ${ep.motivo}`);
-  } catch(e){ showToast('No se pudo abrir el tratamiento','error'); }
+    showToast(previo ? 'Tratamiento actualizado ✓' : 'Tratamiento abierto ✓ · cargale la evaluación inicial','success');
+    addLog('episodio', `${previo ? 'Editó' : 'Abrió'} tratamiento de ${HA_PAC.apellido}, ${HA_PAC.nombre}: ${ep.especialidad} · ${ep.motivo}`);
+  } catch(e){ console.error(e); showToast('No se pudo guardar el tratamiento','error'); }
+  finally { _guardandoEp = false; }
 }
 
 // ── Evaluaciones ─────────────────────────────────────────────────
@@ -10758,10 +10919,8 @@ async function guardarEvoAmb(){
 // Los turnos se guardan como registros de tipo 'turno'. La grilla se arma con
 // los horarios y la duración que cada institución configuró para ese sector.
 //
-// Regla que define casi todo lo demás: el AUSENTE NO CONSUME SESIÓN. Por eso la
-// cuenta de sesiones no es "cantidad de turnos" sino "turnos con asistencia
-// confirmada", y las ausencias se muestran aparte para que se entienda por qué
-// una orden de 10 sesiones se estira más de 10 turnos.
+// El ausente no cuenta como sesión: las ausencias se muestran aparte.
+// Qué cuenta como sesión está definido en listaSesionesAmb().
 
 let TURNOS = [];
 let AGENDA_FECHA = null;
@@ -10807,23 +10966,14 @@ async function cargarTurnos(){
   return TURNOS;
 }
 
-// ── Sesiones consumidas ──────────────────────────────────────────
-// Solo cuentan los turnos con asistencia confirmada. El ausente queda registrado
-// pero no descuenta: la orden se estira sola, que es como trabaja el consultorio.
+// ── Sesiones del paciente (todas, de cualquier tratamiento) ──────
 function sesionesDePaciente(pacId){
   const del = TURNOS.filter(t => String(t.pacienteId) === String(pacId));
   return {
-    realizadas: del.filter(t => t.estado === 'presente').length,
+    realizadas: listaSesionesAmb(pacId).length,
     ausencias:  del.filter(t => t.estado === 'ausente').length,
     programados: del.filter(t => t.estado === 'programado').length,
   };
-}
-
-function resumenSesiones(pac){
-  const s = sesionesDePaciente(pac.id);
-  const aut = Number(pac.sesionesAut) || 0;
-  const restantes = aut ? Math.max(0, aut - s.realizadas) : null;
-  return Object.assign(s, { autorizadas: aut, restantes });
 }
 
 // ── Pintado de la grilla ─────────────────────────────────────────
@@ -11025,29 +11175,15 @@ async function abrirTurno(id, fecha, hora, pacIdPre){
   openModal('modalTurno');
 }
 
-// Aviso de cómo viene la orden del paciente elegido
+// Cuántas sesiones lleva el paciente elegido
 function pintarSesionesTurno(){
   const box = document.getElementById('tuSesionesBox');
-  const pacId = document.getElementById('tuPaciente').value;
-  const pac = PAC_AMB.find(p => p.id === pacId);
+  const pac = PAC_AMB.find(p => p.id === document.getElementById('tuPaciente').value);
   if(!pac){ box.style.display = 'none'; return; }
-  const r = resumenSesiones(pac);
-  if(!r.autorizadas){
-    box.style.display = 'block';
-    box.innerHTML = `<i class="ti ti-info-circle"></i> ${r.realizadas} sesión${r.realizadas===1?'':'es'} realizada${r.realizadas===1?'':'s'}`
-      + (r.ausencias ? ` · ${r.ausencias} ausencia${r.ausencias===1?'':'s'}` : '')
-      + `. Sin sesiones autorizadas cargadas en la ficha.`;
-    return;
-  }
-  const pocas = r.restantes <= 2;
+  const r = sesionesDePaciente(pac.id);
   box.style.display = 'block';
-  box.style.background = pocas ? 'var(--amber-50)' : 'var(--teal-50)';
-  box.style.borderColor = pocas ? 'var(--amber-100)' : 'var(--teal-100)';
-  box.style.color = pocas ? 'var(--amber-800)' : 'var(--teal-800)';
-  box.innerHTML = `<i class="ti ${pocas ? 'ti-alert-triangle' : 'ti-check'}"></i> `
-    + `<strong>${r.realizadas} de ${r.autorizadas}</strong> sesiones realizadas · quedan <strong>${r.restantes}</strong>`
-    + (r.ausencias ? ` · ${r.ausencias} ausencia${r.ausencias===1?'':'s'} (no descuentan)` : '')
-    + (r.restantes === 0 ? '. <strong>Se agotó la orden</strong>: hace falta una nueva autorización.' : '');
+  box.innerHTML = `<i class="ti ti-info-circle"></i> ${r.realizadas} ${r.realizadas===1?'sesión realizada':'sesiones realizadas'}`
+    + (r.ausencias ? ` · ${r.ausencias} ausencia${r.ausencias===1?'':'s'}` : '');
 }
 
 async function guardarTurno(){
@@ -11105,11 +11241,6 @@ async function guardarTurno(){
     const pac = PAC_AMB.find(p => p.id === pacId);
     showToast(previo ? 'Turno actualizado ✓' : 'Turno asignado ✓','success');
     addLog('turno', `${previo ? 'Editó' : 'Asignó'} turno ${fmtDate(fecha)} ${hora} — ${pac ? pac.apellido + ', ' + pac.nombre : ''}`);
-    // Si con este turno se agotó la orden, conviene enterarse ahora y no el día que viene
-    if(pac && t.estado === 'presente'){
-      const r = resumenSesiones(pac);
-      if(r.autorizadas && r.restantes === 0) showToast(`${pac.apellido}: se agotaron las ${r.autorizadas} sesiones autorizadas`,'error');
-    }
   } catch(e){
     console.error(e);
     showToast('No se pudo guardar el turno: ' + (e.message || '').slice(0,60),'error');
